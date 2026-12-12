@@ -1,0 +1,82 @@
+import type { EnvironmentSummary, ScreenId } from "../../types/lde";
+
+interface TopBarProps {
+  environment: EnvironmentSummary;
+  activeScreen: ScreenId;
+  onSelectScreen: (screen: ScreenId) => void;
+  backendHealthy: boolean | null;
+}
+
+const NAV_ITEMS: { id: ScreenId; label: string }[] = [
+  { id: "overview", label: "Overview" },
+  { id: "workspace", label: "3D Workspace" },
+  { id: "environments", label: "Environments" },
+  { id: "infrastructure", label: "Infrastructure" },
+  { id: "dependencies", label: "Dependencies" },
+  { id: "disruption", label: "Disruption" },
+  { id: "simulation", label: "Simulation" },
+  { id: "impact", label: "Impact" },
+  { id: "comparison", label: "Compare" },
+  { id: "history", label: "History" },
+];
+
+export function TopBar({
+  environment,
+  activeScreen,
+  onSelectScreen,
+  backendHealthy,
+}: TopBarProps) {
+  return (
+    <header className="lde-topbar">
+      <div className="lde-brand">
+        <span className="lde-brand-mark" aria-hidden="true" />
+        <span className="lde-brand-title">LDE</span>
+        <span
+          style={{
+            fontSize: "11px",
+            color: "var(--text-stone-grey)",
+            borderLeft: "1px solid var(--border-subtle)",
+            paddingLeft: "10px",
+          }}
+        >
+          {environment.name}
+        </span>
+      </div>
+
+      <nav className="lde-nav-tabs" aria-label="Primary sections">
+        {NAV_ITEMS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            className={`lde-nav-tab ${activeScreen === item.id ? "is-active" : ""}`}
+            onClick={() => onSelectScreen(item.id)}
+          >
+            {item.label}
+          </button>
+        ))}
+      </nav>
+
+      <div className="lde-topbar-meta">
+        <span className="lde-sim-pill">
+          HYPOTHETICAL SIMULATION — SYNTHETIC DATA
+        </span>
+        <span className="lde-health-badge" title="FastAPI backend status">
+          <span
+            className={`status-dot ${
+              backendHealthy === true
+                ? "status-recovered"
+                : backendHealthy === false
+                  ? "status-warning"
+                  : "status-normal"
+            }`}
+          />
+          {backendHealthy === true
+            ? "API OK"
+            : backendHealthy === false
+              ? "API OFFLINE"
+              : "API..."}
+        </span>
+      </div>
+    </header>
+  );
+}

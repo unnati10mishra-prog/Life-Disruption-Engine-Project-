@@ -30,5 +30,17 @@ This log records architectural decisions, implementation phases, verification ch
 - **Verification**:
   - `pytest -v` in `backend/`: `1 passed` (`test_health_endpoint_returns_ok`).
   - `npm.cmd --prefix frontend run build`: `tsc -b && vite build` succeeded cleanly (`dist/` generated in 1.14s).
+- **Git**: Committed as `e1b244e` on `main`.
 - **Note**: Place a copy of the SRS PDF at `docs/SRS.pdf` to keep the baseline specification tracked alongside the codebase.
+
+---
+
+## 2026-12-12 — Phase 2: Architectural UI Shell & Placeholder 3D Scene (Implemented & Build-Verified)
+- Installed `three`, `@types/three`, `@react-three/fiber@^8`, and `@react-three/drei@^9` in `frontend/`.
+- Added domain types (`frontend/src/types/lde.ts`) and a clearly labelled synthetic University Campus placeholder dataset (`frontend/src/data/syntheticCampusPlaceholder.ts`, 10 components and 14 directed dependencies).
+- Implemented the 5-zone Engineering Command Centre layout (`frontend/src/styles/workspace.css`, `TopBar.tsx`, `LeftSidebar.tsx`, `RightInspector.tsx`, `BottomBar.tsx`) and placeholder views for all 10 SRS screens (`PlaceholderScreen.tsx`).
+- Built the interactive 3D campus scene (`CampusScene3D.tsx`, `CampusGround.tsx`, `BuildingMesh.tsx`, `DependencyOverlay3D.tsx`, `materials.ts`) with natural daylighting, soft shadows, stone/concrete/glass/steel/asphalt materials, camera presets, and restrained status previews.
+- **Verification**:
+  - `npm.cmd --prefix frontend run build`: `tsc -b && vite build` succeeded (`636 modules transformed`, built in `9.01s`).
+
 
