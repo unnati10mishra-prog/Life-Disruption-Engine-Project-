@@ -1,10 +1,25 @@
-"""FastAPI application entry point for Life Disruption Engine (Phase 1 foundation)."""
+"""FastAPI application entry point for Life Disruption Engine."""
 
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api import components, dependencies, environments
 from app.core.config import settings
-from app.core.database import check_database_connection
+from app.core.database import SessionLocal, check_database_connection, init_db
+from app.models.infrastructure import Environment
+from app.seeds.campus_seed import seed_synthetic_campus
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """Initialize DB schema and seed a clearly labelled synthetic sample if empty."""
+    init_db()
+    with SessionLocal() as db:
+        if db.query(Environment).count() == 0:
+            seed_synthetic_campus(db)
+    yield
+
 
 app = FastAPI(
     title=settings.app_name,
@@ -13,6 +28,7 @@ app = FastAPI(
         "Backend API for Life Disruption Engine (LDE) — "
         "a hypothetical infrastructure disruption simulation platform."
     ),
+    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -22,6 +38,10 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(environments.router, prefix="/api")
+app.include_router(components.router, prefix="/api")
+app.include_router(dependencies.router, prefix="/api")
 
 
 @app.get("/api/health", tags=["system"])

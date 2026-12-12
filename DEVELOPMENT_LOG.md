@@ -41,6 +41,23 @@ This log records architectural decisions, implementation phases, verification ch
 - Implemented the 5-zone Engineering Command Centre layout (`frontend/src/styles/workspace.css`, `TopBar.tsx`, `LeftSidebar.tsx`, `RightInspector.tsx`, `BottomBar.tsx`) and placeholder views for all 10 SRS screens (`PlaceholderScreen.tsx`).
 - Built the interactive 3D campus scene (`CampusScene3D.tsx`, `CampusGround.tsx`, `BuildingMesh.tsx`, `DependencyOverlay3D.tsx`, `materials.ts`) with natural daylighting, soft shadows, stone/concrete/glass/steel/asphalt materials, camera presets, and restrained status previews.
 - **Verification**:
-  - `npm.cmd --prefix frontend run build`: `tsc -b && vite build` succeeded (`636 modules transformed`, built in `9.01s`).
+  - `npm.cmd --prefix frontend run build`: `tsc -b && vite build` succeeded (`636 modules transformed`, built in `9.01s`; re-verified `9.42s` after CSS wrap polish).
+- **Git**: Committed as `c55e5d1` on `main`.
+
+---
+
+## 2026-12-12 — Phase 3: Database & Infrastructure / Dependency Management (Implemented & Tested)
+- **Backend Models & DB**:
+  - Enabled SQLite `PRAGMA foreign_keys=ON` in `backend/app/core/database.py` so `ON DELETE CASCADE` behaves like PostgreSQL.
+  - Added `Environment`, `InfrastructureComponent`, and `Dependency` ORM models (`backend/app/models/infrastructure.py`) with check constraints (`criticality` 1–5, `backup_capacity` 0–1, `dependency_strength` 0–1, `source_id != dependent_id`) and uniqueness constraints.
+  - Added Pydantic v2 schemas (`backend/app/schemas/infrastructure.py`) and REST endpoints (`environments.py`, `components.py`, `dependencies.py`).
+  - Added clearly labelled synthetic campus auto-seeder (`backend/app/seeds/campus_seed.py`) triggered on startup when empty and via `POST /api/environments/seed-campus`.
+- **Frontend Persistence & 2D Graph**:
+  - Installed `reactflow@^11` and created typed API client (`frontend/src/api/client.ts`).
+  - Replaced static frontend placeholder loading with live database reads/writes across `TopBar.tsx`, `OverviewPage.tsx`, `EnvironmentsPage.tsx`, `InfrastructurePage.tsx`, `DependenciesPage.tsx`, and the `3D Workspace`.
+- **Verification**:
+  - `pytest -v` in `backend/`: `3 passed` (`test_health_endpoint_returns_ok`, `test_environment_component_dependency_lifecycle`, `test_seed_synthetic_campus_endpoint`).
+  - `npm.cmd --prefix frontend run build`: `tsc -b && vite build` succeeded (`665 modules transformed`, built in `16.91s`).
+
 
 

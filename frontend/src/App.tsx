@@ -1,20 +1,25 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type {
+  DependencyLink,
+  DependencyType,
+  EnvironmentSummary,
+  EnvironmentType,
   InfrastructureCategory,
   InfrastructureComponent,
+  Location3D,
   OperationalStatus,
   ScreenId,
 } from "./types/lde";
-import {
-  SYNTHETIC_COMPONENTS,
-  SYNTHETIC_DEPENDENCIES,
-  SYNTHETIC_ENVIRONMENT,
-} from "./data/syntheticCampusPlaceholder";
+import * as api from "./api/client";
 import { TopBar } from "./components/layout/TopBar";
 import { LeftSidebar } from "./components/layout/LeftSidebar";
 import { RightInspector } from "./components/layout/RightInspector";
 import { BottomBar } from "./components/layout/BottomBar";
 import { PlaceholderScreen } from "./components/layout/PlaceholderScreen";
+import { OverviewPage } from "./pages/OverviewPage";
+import { EnvironmentsPage } from "./pages/EnvironmentsPage";
+import { InfrastructurePage } from "./pages/InfrastructurePage";
+import { DependenciesPage } from "./pages/DependenciesPage";
 import {
   CampusScene3D,
   type CameraPreset,
@@ -22,11 +27,12 @@ import {
 
 export default function App() {
   const [activeScreen, setActiveScreen] = useState<ScreenId>("workspace");
-  const [components, setComponents] =
-    useState<InfrastructureComponent[]>(SYNTHETIC_COMPONENTS);
-  const [selectedId, setSelectedId] = useState<string | null>(
-    SYNTHETIC_COMPONENTS[0].id
-  );
+  const [environments, setEnvironments] = useState<EnvironmentSummary[]>([]);
+  const [activeEnvId, setActiveEnvId] = useState<string | null>(null);
+  const [components, setComponents] = useState<InfrastructureComponent[]>([]);
+  const [dependencies, setDependencies] = useState<DependencyLink[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
   const [searchQuery, setSearchQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState<
     InfrastructureCategory | "all"
@@ -41,14 +47,79 @@ export default function App() {
     nonce: number;
   } | null>(null);
 
-  // Live backend health check
   const [backendHealthy, setBackendHealthy] = useState<boolean | null>(null);
+  const [apiError, setApiError] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetch("/api/health")
-      .then((res) => setBackendHealthy(res.ok))
-      .catch(() => setBackendHealthy(false));
+  const loadEnvironments = useCallback(async (preferredId?: string | null) => {
+    const envs = await api.listEnvironments();
+    setEnvironments(envs);
+    setActiveEnvId((prev) => {
+      const target = preferredId ?? prev;
+      if (target && envs.some((e) => e.id === target)) return target;
+      return envs[0]?.id ?? null;
+    });
   }, []);
+
+  const loadEnvironmentAssets = useCallback(async (envId: string) => {
+    const [comps, deps] = await Promise.all([
+      api.listComponents(envId),
+      api.listDependencies(envId),
+    ]);
+    setComponents(comps);
+    setDependencies(deps);
+    setSelectedId((prev) =>
+      prev && comps.some((c) => c.id === prev) ? prev : (comps[0]?.id ?? null)
+    );
+  }, []);
+
+  // Initial load: check backend health + fetch persisted environments
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const healthy = await api.checkHealth();
+      if (cancelled) return;
+      setBackendHealthy(healthy);
+      if (!healthy) {
+        setApiError(
+          "Backend API is offline. Start FastAPI with uvicorn app.main:app --reload."
+        );
+        return;
+      }
+      try {
+        await loadEnvironments();
+        setApiError(null);
+      } catch (err: unknown) {
+        if (!cancelled) {
+          setApiError(
+            err instanceof Error ? err.message : "Failed to load environments"
+          );
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [loadEnvironments]);
+
+  // Reload components & dependencies whenever active environment changes
+  useEffect(() => {
+    if (!activeEnvId) {
+      setComponents([]);
+      setDependencies([]);
+      setSelectedId(null);
+      return;
+    }
+    loadEnvironmentAssets(activeEnvId).catch((err: unknown) => {
+      setApiError(
+        err instanceof Error ? err.message : "Failed to load environment assets"
+      );
+    });
+  }, [activeEnvId, loadEnvironmentAssets]);
+
+  const activeEnvironment = useMemo(
+    () => environments.find((e) => e.id === activeEnvId) ?? null,
+    [environments, activeEnvId]
+  );
 
   const selectedComponent = useMemo(
     () => components.find((c) => c.id === selectedId) ?? null,
@@ -70,7 +141,9 @@ export default function App() {
   };
 
   const handleResetStatuses = () => {
-    setComponents(SYNTHETIC_COMPONENTS);
+    if (activeEnvId) {
+      void loadEnvironmentAssets(activeEnvId);
+    }
   };
 
   const triggerCameraPreset = (preset: CameraPreset) => {
@@ -80,14 +153,128 @@ export default function App() {
     }));
   };
 
+  // --- CRUD handlers wired to backend ---
+  const handleCreateEnvironment = async (input: {
+    name: string;
+    description: string;
+    environmentType: EnvironmentType;
+    isSyntheticSample: boolean;
+  }) => {
+    const created = await api.createEnvironment(input);
+    await loadEnvironments(created.id);
+  };
+
+  const handleUpdateEnvironment = async (
+    id: string,
+    input: {
+      name: string;
+      description: string;
+      environmentType: EnvironmentType;
+    }
+  ) => {
+    await api.updateEnvironment(id, input);
+    await loadEnvironments(id);
+  };
+
+  const handleDeleteEnvironment = async (id: string) => {
+    await api.deleteEnvironment(id);
+    await loadEnvironments(activeEnvId === id ? null : activeEnvId);
+  };
+
+  const handleSeedCampus = async () => {
+    const seeded = await api.seedSyntheticCampus();
+    await loadEnvironments(seeded.id);
+    setActiveScreen("workspace");
+  };
+
+  const handleCreateComponent = async (input: {
+    code: string;
+    name: string;
+    category: InfrastructureCategory;
+    description: string;
+    criticality: number;
+    capacityLabel: string;
+    backupCapacity: number;
+    location: Location3D;
+  }) => {
+    if (!activeEnvId) return;
+    await api.createComponent(activeEnvId, input);
+    await Promise.all([
+      loadEnvironmentAssets(activeEnvId),
+      loadEnvironments(activeEnvId),
+    ]);
+  };
+
+  const handleUpdateComponent = async (
+    compId: string,
+    input: {
+      code: string;
+      name: string;
+      category: InfrastructureCategory;
+      description: string;
+      criticality: number;
+      capacityLabel: string;
+      backupCapacity: number;
+      location: Location3D;
+    }
+  ) => {
+    if (!activeEnvId) return;
+    await api.updateComponent(activeEnvId, compId, input);
+    await loadEnvironmentAssets(activeEnvId);
+  };
+
+  const handleDeleteComponent = async (compId: string) => {
+    if (!activeEnvId) return;
+    await api.deleteComponent(activeEnvId, compId);
+    await Promise.all([
+      loadEnvironmentAssets(activeEnvId),
+      loadEnvironments(activeEnvId),
+    ]);
+  };
+
+  const handleCreateDependency = async (input: {
+    sourceId: string;
+    dependentId: string;
+    dependencyType: DependencyType;
+    strength: number;
+    description: string;
+  }) => {
+    if (!activeEnvId) return;
+    await api.createDependency(activeEnvId, input);
+    await Promise.all([
+      loadEnvironmentAssets(activeEnvId),
+      loadEnvironments(activeEnvId),
+    ]);
+  };
+
+  const handleDeleteDependency = async (depId: string) => {
+    if (!activeEnvId) return;
+    await api.deleteDependency(activeEnvId, depId);
+    await Promise.all([
+      loadEnvironmentAssets(activeEnvId),
+      loadEnvironments(activeEnvId),
+    ]);
+  };
+
   return (
     <div className="lde-shell">
       <TopBar
-        environment={SYNTHETIC_ENVIRONMENT}
+        environments={environments}
+        activeEnvironmentId={activeEnvId}
+        onSelectEnvironment={setActiveEnvId}
         activeScreen={activeScreen}
         onSelectScreen={setActiveScreen}
         backendHealthy={backendHealthy}
       />
+
+      {apiError && (
+        <div
+          className="lde-error-banner"
+          style={{ borderRadius: 0, borderLeft: 0, borderRight: 0 }}
+        >
+          {apiError}
+        </div>
+      )}
 
       {activeScreen === "workspace" ? (
         <>
@@ -103,7 +290,6 @@ export default function App() {
             />
 
             <main className="lde-viewport-center">
-              {/* Top floating camera & layer controls */}
               <div className="lde-hud-overlay-top">
                 <div className="lde-hud-group">
                   <button
@@ -171,7 +357,7 @@ export default function App() {
 
               <CampusScene3D
                 components={components}
-                dependencies={SYNTHETIC_DEPENDENCIES}
+                dependencies={dependencies}
                 selectedId={selectedId}
                 showLabels={showLabels}
                 showDependencies={showDependencies}
@@ -180,7 +366,6 @@ export default function App() {
                 onSelectComponent={setSelectedId}
               />
 
-              {/* Compact restrained status legend */}
               <div className="lde-hud-legend">
                 <span className="lde-legend-item">
                   <span className="status-dot status-normal" /> Normal
@@ -200,7 +385,7 @@ export default function App() {
             <RightInspector
               component={selectedComponent}
               allComponents={components}
-              dependencies={SYNTHETIC_DEPENDENCIES}
+              dependencies={dependencies}
               onPreviewStatusChange={handlePreviewStatusChange}
             />
           </div>
@@ -213,12 +398,58 @@ export default function App() {
             onGoToSimulation={() => setActiveScreen("simulation")}
           />
         </>
+      ) : activeScreen === "overview" ? (
+        <OverviewPage
+          environments={environments}
+          activeEnvironment={activeEnvironment}
+          componentCount={components.length}
+          dependencyCount={dependencies.length}
+          onSelectEnvironment={setActiveEnvId}
+          onNavigate={setActiveScreen}
+        />
+      ) : activeScreen === "environments" ? (
+        <EnvironmentsPage
+          environments={environments}
+          activeEnvironmentId={activeEnvId}
+          onSelectEnvironment={(id) => {
+            setActiveEnvId(id);
+            setActiveScreen("workspace");
+          }}
+          onCreateEnvironment={handleCreateEnvironment}
+          onUpdateEnvironment={handleUpdateEnvironment}
+          onDeleteEnvironment={handleDeleteEnvironment}
+          onSeedCampus={handleSeedCampus}
+        />
+      ) : activeScreen === "infrastructure" ? (
+        <InfrastructurePage
+          environment={activeEnvironment}
+          components={components}
+          onCreateComponent={handleCreateComponent}
+          onUpdateComponent={handleUpdateComponent}
+          onDeleteComponent={handleDeleteComponent}
+        />
+      ) : activeScreen === "dependencies" ? (
+        <DependenciesPage
+          environment={activeEnvironment}
+          components={components}
+          dependencies={dependencies}
+          onCreateDependency={handleCreateDependency}
+          onDeleteDependency={handleDeleteDependency}
+        />
       ) : (
         <PlaceholderScreen
           screenId={activeScreen}
-          environment={SYNTHETIC_ENVIRONMENT}
+          environment={
+            activeEnvironment ?? {
+              id: "none",
+              name: "No Environment Selected",
+              environmentType: "university_campus",
+              description: "",
+              isSyntheticSample: true,
+            }
+          }
           componentCount={components.length}
-          dependencyCount={SYNTHETIC_DEPENDENCIES.length}
+          dependencyCount={dependencies.length}
           onOpenWorkspace={() => setActiveScreen("workspace")}
         />
       )}

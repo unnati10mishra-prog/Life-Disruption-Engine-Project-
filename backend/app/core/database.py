@@ -1,19 +1,24 @@
-"""SQLAlchemy database engine and session management."""
+"""SQLAlchemy database engine, SQLite foreign-key enforcement, and session helpers."""
 
 from collections.abc import Generator
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.core.config import settings
 
-# SQLite requires check_same_thread=False for FastAPI's threaded request handling.
-connect_args = (
-    {"check_same_thread": False}
-    if settings.database_url.startswith("sqlite")
-    else {}
-)
+is_sqlite = settings.database_url.startswith("sqlite")
+connect_args = {"check_same_thread": False} if is_sqlite else {}
 
 engine = create_engine(settings.database_url, connect_args=connect_args)
+
+if is_sqlite:
+    @event.listens_for(engine, "connect")
+    def _enable_sqlite_foreign_keys(dbapi_connection, _connection_record) -> None:
+        """Ensure ON DELETE CASCADE behaves in SQLite just like PostgreSQL."""
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
+
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 
@@ -28,6 +33,13 @@ def get_db() -> Generator[Session, None, None]:
         yield db
     finally:
         db.close()
+
+
+def init_db() -> None:
+    """Create all registered ORM tables if they do not yet exist."""
+    import app.models.infrastructure  # noqa: F401
+
+    Base.metadata.create_all(bind=engine)
 
 
 def check_database_connection() -> bool:

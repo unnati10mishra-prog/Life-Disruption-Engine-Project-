@@ -15,6 +15,12 @@ export type ScreenId =
   | "comparison"
   | "history";
 
+export type EnvironmentType =
+  | "university_campus"
+  | "hospital"
+  | "city"
+  | "industrial";
+
 export type InfrastructureCategory =
   | "power"
   | "water"
@@ -37,6 +43,13 @@ export type BuildingArchetype =
   | "medical_clinic"
   | "transit_hub"
   | "emergency_post";
+
+export type DependencyType =
+  | "power_supply"
+  | "water_supply"
+  | "data_link"
+  | "physical_access"
+  | "operational";
 
 export interface Location3D {
   x: number;
@@ -66,9 +79,10 @@ export interface InfrastructureComponent {
 
 export interface DependencyLink {
   id: string;
+  environmentId?: string;
   sourceId: string;
   dependentId: string;
-  dependencyType: "power_supply" | "water_supply" | "data_link" | "operational";
+  dependencyType: DependencyType;
   strength: number; // 0.0 to 1.0
   description: string;
 }
@@ -76,7 +90,10 @@ export interface DependencyLink {
 export interface EnvironmentSummary {
   id: string;
   name: string;
-  environmentType: "university_campus" | "hospital" | "city" | "industrial";
+  environmentType: EnvironmentType;
   description: string;
   isSyntheticSample: boolean;
+  componentCount?: number;
+  dependencyCount?: number;
+  createdAt?: string;
 }

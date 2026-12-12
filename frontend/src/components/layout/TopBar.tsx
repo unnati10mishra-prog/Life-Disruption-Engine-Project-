@@ -1,7 +1,9 @@
 import type { EnvironmentSummary, ScreenId } from "../../types/lde";
 
 interface TopBarProps {
-  environment: EnvironmentSummary;
+  environments: EnvironmentSummary[];
+  activeEnvironmentId: string | null;
+  onSelectEnvironment: (envId: string) => void;
   activeScreen: ScreenId;
   onSelectScreen: (screen: ScreenId) => void;
   backendHealthy: boolean | null;
@@ -21,7 +23,9 @@ const NAV_ITEMS: { id: ScreenId; label: string }[] = [
 ];
 
 export function TopBar({
-  environment,
+  environments,
+  activeEnvironmentId,
+  onSelectEnvironment,
   activeScreen,
   onSelectScreen,
   backendHealthy,
@@ -31,16 +35,22 @@ export function TopBar({
       <div className="lde-brand">
         <span className="lde-brand-mark" aria-hidden="true" />
         <span className="lde-brand-title">LDE</span>
-        <span
-          style={{
-            fontSize: "11px",
-            color: "var(--text-stone-grey)",
-            borderLeft: "1px solid var(--border-subtle)",
-            paddingLeft: "10px",
-          }}
+        <select
+          aria-label="Active environment"
+          className="lde-select-compact"
+          value={activeEnvironmentId ?? ""}
+          onChange={(e) => onSelectEnvironment(e.target.value)}
         >
-          {environment.name}
-        </span>
+          {environments.length === 0 ? (
+            <option value="">No environments</option>
+          ) : (
+            environments.map((env) => (
+              <option key={env.id} value={env.id}>
+                {env.name}
+              </option>
+            ))
+          )}
+        </select>
       </div>
 
       <nav className="lde-nav-tabs" aria-label="Primary sections">
