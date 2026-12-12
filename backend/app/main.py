@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import components, dependencies, environments
+from app.api import components, dependencies, environments, simulations
 from app.core.config import settings
 from app.core.database import SessionLocal, check_database_connection, init_db
 from app.models.infrastructure import Environment
@@ -42,6 +42,7 @@ app.add_middleware(
 app.include_router(environments.router, prefix="/api")
 app.include_router(components.router, prefix="/api")
 app.include_router(dependencies.router, prefix="/api")
+app.include_router(simulations.router, prefix="/api")
 
 
 @app.get("/api/health", tags=["system"])

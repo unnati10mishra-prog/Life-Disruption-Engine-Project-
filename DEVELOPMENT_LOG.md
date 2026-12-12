@@ -58,6 +58,18 @@ This log records architectural decisions, implementation phases, verification ch
 - **Verification**:
   - `pytest -v` in `backend/`: `3 passed` (`test_health_endpoint_returns_ok`, `test_environment_component_dependency_lifecycle`, `test_seed_synthetic_campus_endpoint`).
   - `npm.cmd --prefix frontend run build`: `tsc -b && vite build` succeeded (`665 modules transformed`, built in `16.91s`).
+- **Git**: Committed as `b34f3f6` on `main`.
+
+---
+
+## 2026-12-12 — Phase 4: Transparent Simulation Engine (Implemented & Verified)
+- Installed `networkx>=3.3,<4.0` in `backend/.venv` and updated `backend/requirements.txt`.
+- Finalized transparent propagation math in `docs/SIMULATION_RULES.md` (bounded Noisy-OR multi-source stress combination, effective backup subtraction, step-by-step convergence, hop-based direct vs. indirect classification, and weighted criticality scoring).
+- Implemented pure Python + NetworkX engine (`backend/app/simulation/models.py`, `backend/app/simulation/engine.py`) with zero database or HTTP coupling.
+- Added Pydantic simulation schemas (`backend/app/schemas/simulation.py`) and `POST /api/environments/{env_id}/simulate` (`backend/app/api/simulations.py`).
+- **Verification**:
+  - `pytest -v` in `backend/`: `8 passed` (verified hand-calculated `A -> B -> C` values, soft-dependency non-failure, multi-source Noisy-OR + intervention mitigation, cycle convergence, reproducibility, and `/simulate` endpoint on the seeded campus).
+
 
 
 
