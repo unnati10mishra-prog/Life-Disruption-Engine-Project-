@@ -90,6 +90,18 @@ This log records architectural decisions, implementation phases, verification ch
 - **Verification**:
   - `pytest -v` in `backend/`: `9 passed` (including `test_save_reopen_and_compare_intervention_runs`).
   - `npm.cmd --prefix frontend run build`: `tsc -b && vite build` succeeded (`670 modules transformed`, built in `19.88s`).
+- **Git**: Committed as `90d2aaa` on `main`.
+
+---
+
+## 2026-12-12 — Phase 7: Final Testing, UI/Accessibility Polish & Documentation (Completed)
+- Added `:focus-visible` keyboard outlines, responsive layout breakpoints (`max-width: 1100px`, `820px`), and `@media print` report styling in `frontend/src/styles/workspace.css`.
+- Added vendor chunk splitting in `frontend/vite.config.ts` (`react-vendor`, `three-vendor`, `graph-vendor`).
+- Added `backend/.env.example` (SQLite dev default & PostgreSQL production example) and updated `README.md` with full setup, test, and deployment instructions.
+- **Final Verification (after all edits)**:
+  - `pytest -v` in `backend/`: `9 passed` (`5.83s`) — covers `/api/health`, environment/component/dependency CRUD & cascades, campus seed, hand-calculated chain math, soft dependencies, Noisy-OR + interventions, cycle termination, and simulation history persistence/reopening.
+  - `npm.cmd --prefix frontend run build`: `tsc -b && vite build` passed with zero TypeScript errors (`670 modules transformed`, built in `14.34s`).
+
 
 
 

@@ -478,3 +478,76 @@
   border-radius: var(--radius-sharp);
 }
 
+/* Keyboard Accessibility */
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--text-warm-grey);
+  outline-offset: 1px;
+}
+
+/* Responsive Layout for Smaller Desktop / Tablet Screens */
+@media (max-width: 1100px) {
+  .lde-topbar {
+    height: auto;
+    flex-wrap: wrap;
+    padding: 8px 12px;
+  }
+
+  .lde-grid-2 {
+    grid-template-columns: 1fr;
+  }
+
+  .lde-sidebar-left {
+    width: 220px;
+    min-width: 200px;
+  }
+
+  .lde-sidebar-right {
+    width: 250px;
+    min-width: 220px;
+  }
+}
+
+@media (max-width: 820px) {
+  .lde-main-area {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .lde-sidebar-left,
+  .lde-sidebar-right {
+    width: 100%;
+    max-height: 240px;
+    border-right: none;
+    border-left: none;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .lde-viewport-center {
+    min-height: 360px;
+  }
+}
+
+/* Clean Print Styling for Analytical Reports (FR-10) */
+@media print {
+  .lde-topbar,
+  .lde-bottombar,
+  button {
+    display: none !important;
+  }
+
+  .lde-shell,
+  .lde-page-wide,
+  .lde-panel-box,
+  pre {
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #111111 !important;
+    border-color: #cccccc !important;
+    max-height: none !important;
+  }
+}
+
