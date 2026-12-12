@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type {
   DependencyLink,
   DependencyType,
+  DisruptionConfig,
   EnvironmentSummary,
   EnvironmentType,
   InfrastructureCategory,
@@ -9,6 +10,7 @@ import type {
   Location3D,
   OperationalStatus,
   ScreenId,
+  SimulationResult,
 } from "./types/lde";
 import * as api from "./api/client";
 import { TopBar } from "./components/layout/TopBar";
@@ -20,6 +22,9 @@ import { OverviewPage } from "./pages/OverviewPage";
 import { EnvironmentsPage } from "./pages/EnvironmentsPage";
 import { InfrastructurePage } from "./pages/InfrastructurePage";
 import { DependenciesPage } from "./pages/DependenciesPage";
+import { DisruptionPage } from "./pages/DisruptionPage";
+import { SimulationPage } from "./pages/SimulationPage";
+import { ImpactPage } from "./pages/ImpactPage";
 import {
   CampusScene3D,
   type CameraPreset,
@@ -37,6 +42,11 @@ export default function App() {
   const [activeCategory, setActiveCategory] = useState<
     InfrastructureCategory | "all"
   >("all");
+
+  // Active simulation state (Phase 5)
+  const [activeSimulation, setActiveSimulation] =
+    useState<SimulationResult | null>(null);
+  const [activeStepIndex, setActiveStepIndex] = useState<number>(0);
 
   // 3D viewport controls
   const [showLabels, setShowLabels] = useState(false);
@@ -72,7 +82,6 @@ export default function App() {
     );
   }, []);
 
-  // Initial load: check backend health + fetch persisted environments
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -101,8 +110,9 @@ export default function App() {
     };
   }, [loadEnvironments]);
 
-  // Reload components & dependencies whenever active environment changes
   useEffect(() => {
+    setActiveSimulation(null);
+    setActiveStepIndex(0);
     if (!activeEnvId) {
       setComponents([]);
       setDependencies([]);
@@ -121,17 +131,44 @@ export default function App() {
     [environments, activeEnvId]
   );
 
+  // Project active simulation step statuses onto the 3D & sidebar components
+  const displayedComponents = useMemo(() => {
+    if (!activeSimulation) return components;
+    const step =
+      activeSimulation.steps[activeStepIndex] ??
+      activeSimulation.steps[activeSimulation.steps.length - 1];
+    if (!step) return components;
+    const stateMap = new Map(step.states.map((s) => [s.componentId, s]));
+    return components.map((comp) => {
+      const st = stateMap.get(comp.id);
+      if (!st) return comp;
+      return {
+        ...comp,
+        status: st.status,
+        operationalLevel: st.operationalLevel,
+      };
+    });
+  }, [components, activeSimulation, activeStepIndex]);
+
   const selectedComponent = useMemo(
-    () => components.find((c) => c.id === selectedId) ?? null,
-    [components, selectedId]
+    () => displayedComponents.find((c) => c.id === selectedId) ?? null,
+    [displayedComponents, selectedId]
   );
+
+  const selectedTrace = useMemo(() => {
+    if (!activeSimulation || !selectedId) return null;
+    return (
+      activeSimulation.nodeTraces.find((t) => t.componentId === selectedId) ??
+      null
+    );
+  }, [activeSimulation, selectedId]);
 
   const affectedCount = useMemo(
     () =>
-      components.filter(
+      displayedComponents.filter(
         (c) => c.status === "warning" || c.status === "disrupted"
       ).length,
-    [components]
+    [displayedComponents]
   );
 
   const handlePreviewStatusChange = (id: string, status: OperationalStatus) => {
@@ -140,10 +177,28 @@ export default function App() {
     );
   };
 
-  const handleResetStatuses = () => {
+  const handleClearSimulation = () => {
+    setActiveSimulation(null);
+    setActiveStepIndex(0);
     if (activeEnvId) {
       void loadEnvironmentAssets(activeEnvId);
     }
+  };
+
+  const handleRunDisruption = async (
+    scenarioName: string,
+    disruption: DisruptionConfig
+  ) => {
+    if (!activeEnvId) return;
+    const result = await api.runSimulation(activeEnvId, {
+      scenarioName,
+      disruption,
+      interventions: [],
+    });
+    setActiveSimulation(result);
+    setActiveStepIndex(result.steps.length - 1);
+    setSelectedId(disruption.targetComponentId);
+    setActiveScreen("workspace");
   };
 
   const triggerCameraPreset = (preset: CameraPreset) => {
@@ -280,7 +335,7 @@ export default function App() {
         <>
           <div className="lde-main-area">
             <LeftSidebar
-              components={components}
+              components={displayedComponents}
               selectedId={selectedId}
               searchQuery={searchQuery}
               activeCategory={activeCategory}
@@ -356,7 +411,7 @@ export default function App() {
               </div>
 
               <CampusScene3D
-                components={components}
+                components={displayedComponents}
                 dependencies={dependencies}
                 selectedId={selectedId}
                 showLabels={showLabels}
@@ -384,8 +439,10 @@ export default function App() {
 
             <RightInspector
               component={selectedComponent}
-              allComponents={components}
+              allComponents={displayedComponents}
               dependencies={dependencies}
+              simulationTrace={selectedTrace}
+              isSimulationActive={activeSimulation !== null}
               onPreviewStatusChange={handlePreviewStatusChange}
             />
           </div>
@@ -393,9 +450,13 @@ export default function App() {
           <BottomBar
             selectedComponent={selectedComponent}
             affectedCount={affectedCount}
-            totalCount={components.length}
-            onResetStatuses={handleResetStatuses}
-            onGoToSimulation={() => setActiveScreen("simulation")}
+            totalCount={displayedComponents.length}
+            simulation={activeSimulation}
+            activeStepIndex={activeStepIndex}
+            onSelectStep={setActiveStepIndex}
+            onClearSimulation={handleClearSimulation}
+            onOpenDisruption={() => setActiveScreen("disruption")}
+            onOpenImpact={() => setActiveScreen("impact")}
           />
         </>
       ) : activeScreen === "overview" ? (
@@ -435,6 +496,34 @@ export default function App() {
           dependencies={dependencies}
           onCreateDependency={handleCreateDependency}
           onDeleteDependency={handleDeleteDependency}
+        />
+      ) : activeScreen === "disruption" ? (
+        <DisruptionPage
+          environment={activeEnvironment}
+          components={components}
+          initialDraft={
+            selectedId
+              ? {
+                  name: "Primary Utility Outage",
+                  targetComponentId: selectedId,
+                  disruptionType: "power_outage",
+                  severity: 0.85,
+                }
+              : null
+          }
+          onRunDisruption={handleRunDisruption}
+        />
+      ) : activeScreen === "simulation" ? (
+        <SimulationPage
+          simulation={activeSimulation}
+          activeStepIndex={activeStepIndex}
+          onSelectStep={setActiveStepIndex}
+          onNavigate={setActiveScreen}
+        />
+      ) : activeScreen === "impact" ? (
+        <ImpactPage
+          simulation={activeSimulation}
+          onNavigate={setActiveScreen}
         />
       ) : (
         <PlaceholderScreen

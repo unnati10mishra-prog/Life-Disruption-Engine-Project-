@@ -69,6 +69,17 @@ This log records architectural decisions, implementation phases, verification ch
 - Added Pydantic simulation schemas (`backend/app/schemas/simulation.py`) and `POST /api/environments/{env_id}/simulate` (`backend/app/api/simulations.py`).
 - **Verification**:
   - `pytest -v` in `backend/`: `8 passed` (verified hand-calculated `A -> B -> C` values, soft-dependency non-failure, multi-source Noisy-OR + intervention mitigation, cycle convergence, reproducibility, and `/simulate` endpoint on the seeded campus).
+- **Git**: Committed as `8fb46dd` on `main`.
+
+---
+
+## 2026-12-12 — Phase 5: 3D Integration & Live Simulation Visualisation (Implemented & Build-Verified)
+- Extended `frontend/src/types/lde.ts` and `frontend/src/api/client.ts` with `runSimulation()` (`POST /api/environments/{id}/simulate`) and full simulation step/trace types.
+- Implemented `DisruptionPage.tsx` (FR-04), `SimulationPage.tsx` (FR-05), and `ImpactPage.tsx` (FR-06) with mandatory hypothetical simulation disclaimers and full formula transparency.
+- Integrated live step-by-step cascade playback (`Step 0..N`) into `BottomBar.tsx`, `RightInspector.tsx` (displaying exact rule explanations and contributing sources), and `CampusScene3D` via `App.tsx`.
+- **Verification**:
+  - `npm.cmd --prefix frontend run build`: `tsc -b && vite build` succeeded (`668 modules transformed`, built in `15.02s`).
+
 
 
 

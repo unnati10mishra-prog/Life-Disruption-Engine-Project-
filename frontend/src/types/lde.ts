@@ -97,3 +97,107 @@ export interface EnvironmentSummary {
   dependencyCount?: number;
   createdAt?: string;
 }
+
+export type DisruptionCategory =
+  | "power_outage"
+  | "water_shortage"
+  | "network_failure"
+  | "equipment_fault"
+  | "physical_access"
+  | "weather_stress";
+
+export type InterventionCategory =
+  | "backup_power"
+  | "alternative_water"
+  | "backup_connectivity"
+  | "extra_storage"
+  | "alternate_transport";
+
+export interface DisruptionConfig {
+  name: string;
+  targetComponentId: string;
+  disruptionType: DisruptionCategory;
+  severity: number;
+  startStep?: number;
+  durationHours?: number | null;
+  description?: string;
+}
+
+export interface InterventionConfig {
+  id: string;
+  name: string;
+  targetComponentId: string;
+  interventionType: InterventionCategory;
+  addedBackupCapacity: number;
+  notes?: string;
+}
+
+export interface NodeStepState {
+  componentId: string;
+  code: string;
+  name: string;
+  category: InfrastructureCategory;
+  operationalLevel: number;
+  status: OperationalStatus;
+  hopDistance: number | null;
+  mitigatedByIntervention: boolean;
+}
+
+export interface SimulationStep {
+  stepIndex: number;
+  label: string;
+  changedComponentIds: string[];
+  states: NodeStepState[];
+}
+
+export interface NodeImpactTrace {
+  componentId: string;
+  code: string;
+  name: string;
+  category: InfrastructureCategory;
+  criticality: number;
+  hopDistance: number | null;
+  effectScope: "initial" | "direct" | "indirect" | "unaffected" | "mitigated";
+  initialLevel: number;
+  finalLevel: number;
+  loss: number;
+  finalStatus: OperationalStatus;
+  rawIncomingStress: number;
+  baseBackupCapacity: number;
+  interventionBackupCapacity: number;
+  effectiveBackupCapacity: number;
+  netStress: number;
+  weightedImpactContribution: number;
+  mitigatedByIntervention: boolean;
+  contributingSources: string[];
+  explanation: string;
+}
+
+export interface ImpactSummary {
+  totalComponents: number;
+  initiallyDisruptedCount: number;
+  directlyAffectedCount: number;
+  indirectlyAffectedCount: number;
+  totalAffectedCount: number;
+  mitigatedCount: number;
+  criticalServicesAffected: string[];
+  weightedLoss: number;
+  maxPossibleWeight: number;
+  overallImpactScore: number;
+  severityBand: string;
+  formulaSummary: string;
+}
+
+export interface SimulationResult {
+  ruleVersion: string;
+  isHypothetical: boolean;
+  disclaimer: string;
+  scenarioName: string;
+  environmentId: string;
+  disruption: DisruptionConfig;
+  interventions: InterventionConfig[];
+  steps: SimulationStep[];
+  nodeTraces: NodeImpactTrace[];
+  impactSummary: ImpactSummary;
+  methodologyNotes: string[];
+}

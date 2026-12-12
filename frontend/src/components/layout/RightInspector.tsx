@@ -1,6 +1,7 @@
 import type {
   DependencyLink,
   InfrastructureComponent,
+  NodeImpactTrace,
   OperationalStatus,
 } from "../../types/lde";
 import { getStatusLabel } from "../../scene3d/materials";
@@ -9,6 +10,8 @@ interface RightInspectorProps {
   component: InfrastructureComponent | null;
   allComponents: InfrastructureComponent[];
   dependencies: DependencyLink[];
+  simulationTrace: NodeImpactTrace | null;
+  isSimulationActive: boolean;
   onPreviewStatusChange: (id: string, status: OperationalStatus) => void;
 }
 
@@ -23,6 +26,8 @@ export function RightInspector({
   component,
   allComponents,
   dependencies,
+  simulationTrace,
+  isSimulationActive,
   onPreviewStatusChange,
 }: RightInspectorProps) {
   if (!component) {
@@ -100,6 +105,11 @@ export function RightInspector({
             {getStatusLabel(component.status)}
           </span>
 
+          <span className="lde-kv-label">Op. Level</span>
+          <span className="lde-kv-value">
+            {Math.round(component.operationalLevel * 100)}%
+          </span>
+
           <span className="lde-kv-label">Category</span>
           <span className="lde-kv-value">{component.category}</span>
 
@@ -107,7 +117,7 @@ export function RightInspector({
           <span className="lde-kv-value">{component.criticality} / 5</span>
 
           <span className="lde-kv-label">Capacity</span>
-          <span className="lde-kv-value">{component.capacityLabel}</span>
+          <span className="lde-kv-value">{component.capacityLabel || "—"}</span>
 
           <span className="lde-kv-label">Backup Buffer</span>
           <span className="lde-kv-value">
@@ -121,54 +131,119 @@ export function RightInspector({
           </span>
         </div>
 
-        <div
-          style={{
-            borderTop: "1px solid var(--border-subtle)",
-            paddingTop: "12px",
-            marginBottom: "14px",
-          }}
-        >
+        {isSimulationActive && simulationTrace ? (
           <div
             style={{
-              fontSize: "10px",
-              fontWeight: 600,
-              letterSpacing: "0.06em",
-              textTransform: "uppercase",
-              color: "var(--text-stone-grey)",
-              marginBottom: "6px",
+              borderTop: "1px solid var(--border-subtle)",
+              paddingTop: "12px",
+              marginBottom: "14px",
             }}
           >
-            Visual State Preview (Phase 2 Test)
-          </div>
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "1fr 1fr",
-              gap: "4px",
-            }}
-          >
-            {PREVIEW_STATUSES.map((st) => (
-              <button
-                key={st.id}
-                type="button"
-                className={`lde-btn-ghost ${component.status === st.id ? "is-active" : ""}`}
+            <div
+              style={{
+                fontSize: "10px",
+                fontWeight: 600,
+                letterSpacing: "0.06em",
+                textTransform: "uppercase",
+                color: "var(--text-stone-grey)",
+                marginBottom: "6px",
+              }}
+            >
+              Simulation Propagation Trace
+            </div>
+
+            <div
+              style={{
+                backgroundColor: "var(--bg-navy-grey)",
+                border: "1px solid var(--border-subtle)",
+                padding: "8px 10px",
+                fontSize: "11.5px",
+                lineHeight: 1.5,
+                color: "var(--text-ivory)",
+                borderRadius: "var(--radius-sharp)",
+              }}
+            >
+              <div
                 style={{
-                  backgroundColor:
-                    component.status === st.id
-                      ? "var(--surface-elevated)"
-                      : "transparent",
-                  color:
-                    component.status === st.id
-                      ? "var(--text-ivory)"
-                      : "var(--text-warm-grey)",
+                  fontFamily: "var(--font-mono)",
+                  fontSize: "10.5px",
+                  color: "var(--text-warm-grey)",
+                  marginBottom: "4px",
                 }}
-                onClick={() => onPreviewStatusChange(component.id, st.id)}
               >
-                {st.label}
-              </button>
-            ))}
+                Scope: {simulationTrace.effectScope.toUpperCase()} · Hop:{" "}
+                {simulationTrace.hopDistance === null
+                  ? "—"
+                  : simulationTrace.hopDistance}
+              </div>
+              <div>{simulationTrace.explanation}</div>
+              {simulationTrace.contributingSources.length > 0 && (
+                <ul
+                  style={{
+                    margin: "6px 0 0 0",
+                    paddingLeft: "16px",
+                    fontSize: "10.5px",
+                    fontFamily: "var(--font-mono)",
+                    color: "var(--text-stone-grey)",
+                  }}
+                >
+                  {simulationTrace.contributingSources.map((src, i) => (
+                    <li key={i}>{src}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </div>
-        </div>
+        ) : (
+          <div
+            style={{
+              borderTop: "1px solid var(--border-subtle)",
+              paddingTop: "12px",
+              marginBottom: "14px",
+            }}
+          >
+            <div
+              style={{
+                fontSize: "10px",
+                fontWeight: 600,
+                letterSpacing: "0.06em",
+                textTransform: "uppercase",
+                color: "var(--text-stone-grey)",
+                marginBottom: "6px",
+              }}
+            >
+              Visual State Preview
+            </div>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "1fr 1fr",
+                gap: "4px",
+              }}
+            >
+              {PREVIEW_STATUSES.map((st) => (
+                <button
+                  key={st.id}
+                  type="button"
+                  className={`lde-btn-ghost ${component.status === st.id ? "is-active" : ""}`}
+                  style={{
+                    backgroundColor:
+                      component.status === st.id
+                        ? "var(--surface-elevated)"
+                        : "transparent",
+                    color:
+                      component.status === st.id
+                        ? "var(--text-ivory)"
+                        : "var(--text-warm-grey)",
+                  }}
+                  onClick={() => onPreviewStatusChange(component.id, st.id)}
+                >
+                  {st.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         <DependencyListSection
           title={`Depends On (${incoming.length})`}

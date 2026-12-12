@@ -2,12 +2,17 @@ import type {
   BuildingArchetype,
   DependencyLink,
   DependencyType,
+  DisruptionCategory,
+  DisruptionConfig,
   EnvironmentSummary,
   EnvironmentType,
   InfrastructureCategory,
   InfrastructureComponent,
+  InterventionCategory,
+  InterventionConfig,
   Location3D,
   OperationalStatus,
+  SimulationResult,
 } from "../types/lde";
 
 interface ApiEnvironment {
@@ -335,4 +340,197 @@ export async function deleteDependency(
   await requestJson<void>(`/api/environments/${envId}/dependencies/${depId}`, {
     method: "DELETE",
   });
+}
+
+interface ApiSimulationResult {
+  rule_version: string;
+  is_hypothetical: boolean;
+  disclaimer: string;
+  scenario_name: string;
+  environment_id: string;
+  disruption: {
+    name: string;
+    target_component_id: string;
+    disruption_type: DisruptionCategory;
+    severity: number;
+    start_step: number;
+    duration_hours: number | null;
+    description: string;
+  };
+  interventions: {
+    id: string;
+    name: string;
+    target_component_id: string;
+    intervention_type: InterventionCategory;
+    added_backup_capacity: number;
+    notes: string;
+  }[];
+  steps: {
+    step_index: number;
+    label: string;
+    changed_component_ids: string[];
+    states: {
+      component_id: string;
+      code: string;
+      name: string;
+      category: InfrastructureCategory;
+      operational_level: number;
+      status: OperationalStatus;
+      hop_distance: number | null;
+      mitigated_by_intervention: boolean;
+    }[];
+  }[];
+  node_traces: {
+    component_id: string;
+    code: string;
+    name: string;
+    category: InfrastructureCategory;
+    criticality: number;
+    hop_distance: number | null;
+    effect_scope: "initial" | "direct" | "indirect" | "unaffected" | "mitigated";
+    initial_level: number;
+    final_level: number;
+    loss: number;
+    final_status: OperationalStatus;
+    raw_incoming_stress: number;
+    base_backup_capacity: number;
+    intervention_backup_capacity: number;
+    effective_backup_capacity: number;
+    net_stress: number;
+    weighted_impact_contribution: number;
+    mitigated_by_intervention: boolean;
+    contributing_sources: string[];
+    explanation: string;
+  }[];
+  impact_summary: {
+    total_components: number;
+    initially_disrupted_count: number;
+    directly_affected_count: number;
+    indirectly_affected_count: number;
+    total_affected_count: number;
+    mitigated_count: number;
+    critical_services_affected: string[];
+    weighted_loss: number;
+    max_possible_weight: number;
+    overall_impact_score: number;
+    severity_band: string;
+    formula_summary: string;
+  };
+  methodology_notes: string[];
+}
+
+export function mapSimulationResult(raw: ApiSimulationResult): SimulationResult {
+  return {
+    ruleVersion: raw.rule_version,
+    isHypothetical: raw.is_hypothetical,
+    disclaimer: raw.disclaimer,
+    scenarioName: raw.scenario_name,
+    environmentId: raw.environment_id,
+    disruption: {
+      name: raw.disruption.name,
+      targetComponentId: raw.disruption.target_component_id,
+      disruptionType: raw.disruption.disruption_type,
+      severity: raw.disruption.severity,
+      startStep: raw.disruption.start_step,
+      durationHours: raw.disruption.duration_hours,
+      description: raw.disruption.description,
+    },
+    interventions: raw.interventions.map((iv) => ({
+      id: iv.id,
+      name: iv.name,
+      targetComponentId: iv.target_component_id,
+      interventionType: iv.intervention_type,
+      addedBackupCapacity: iv.added_backup_capacity,
+      notes: iv.notes,
+    })),
+    steps: raw.steps.map((step) => ({
+      stepIndex: step.step_index,
+      label: step.label,
+      changedComponentIds: step.changed_component_ids,
+      states: step.states.map((st) => ({
+        componentId: st.component_id,
+        code: st.code,
+        name: st.name,
+        category: st.category,
+        operationalLevel: st.operational_level,
+        status: st.status,
+        hopDistance: st.hop_distance,
+        mitigatedByIntervention: st.mitigated_by_intervention,
+      })),
+    })),
+    nodeTraces: raw.node_traces.map((t) => ({
+      componentId: t.component_id,
+      code: t.code,
+      name: t.name,
+      category: t.category,
+      criticality: t.criticality,
+      hopDistance: t.hop_distance,
+      effectScope: t.effect_scope,
+      initialLevel: t.initial_level,
+      finalLevel: t.final_level,
+      loss: t.loss,
+      finalStatus: t.final_status,
+      rawIncomingStress: t.raw_incoming_stress,
+      baseBackupCapacity: t.base_backup_capacity,
+      interventionBackupCapacity: t.intervention_backup_capacity,
+      effectiveBackupCapacity: t.effective_backup_capacity,
+      netStress: t.net_stress,
+      weightedImpactContribution: t.weighted_impact_contribution,
+      mitigatedByIntervention: t.mitigated_by_intervention,
+      contributingSources: t.contributing_sources,
+      explanation: t.explanation,
+    })),
+    impactSummary: {
+      totalComponents: raw.impact_summary.total_components,
+      initiallyDisruptedCount: raw.impact_summary.initially_disrupted_count,
+      directlyAffectedCount: raw.impact_summary.directly_affected_count,
+      indirectlyAffectedCount: raw.impact_summary.indirectly_affected_count,
+      totalAffectedCount: raw.impact_summary.total_affected_count,
+      mitigatedCount: raw.impact_summary.mitigated_count,
+      criticalServicesAffected: raw.impact_summary.critical_services_affected,
+      weightedLoss: raw.impact_summary.weighted_loss,
+      maxPossibleWeight: raw.impact_summary.max_possible_weight,
+      overallImpactScore: raw.impact_summary.overall_impact_score,
+      severityBand: raw.impact_summary.severity_band,
+      formulaSummary: raw.impact_summary.formula_summary,
+    },
+    methodologyNotes: raw.methodology_notes,
+  };
+}
+
+export async function runSimulation(
+  envId: string,
+  input: {
+    scenarioName: string;
+    disruption: DisruptionConfig;
+    interventions?: InterventionConfig[];
+  }
+): Promise<SimulationResult> {
+  const raw = await requestJson<ApiSimulationResult>(
+    `/api/environments/${envId}/simulate`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        scenario_name: input.scenarioName,
+        disruption: {
+          name: input.disruption.name,
+          target_component_id: input.disruption.targetComponentId,
+          disruption_type: input.disruption.disruptionType,
+          severity: input.disruption.severity,
+          start_step: input.disruption.startStep ?? 0,
+          duration_hours: input.disruption.durationHours ?? null,
+          description: input.disruption.description ?? "",
+        },
+        interventions: (input.interventions ?? []).map((iv) => ({
+          id: iv.id,
+          name: iv.name,
+          target_component_id: iv.targetComponentId,
+          intervention_type: iv.interventionType,
+          added_backup_capacity: iv.addedBackupCapacity,
+          notes: iv.notes ?? "",
+        })),
+      }),
+    }
+  );
+  return mapSimulationResult(raw);
 }
