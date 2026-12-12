@@ -1,0 +1,47 @@
+/*
+ * LDE Architectural Design Tokens (SRS Section 6.2)
+ * Palette: graphite, charcoal, deep navy-grey, stone grey, warm grey, muted ivory.
+ * Status colours: sparse and meaningful only.
+ */
+
+:root {
+  --bg-charcoal: #191c20;
+  --bg-graphite: #22262c;
+  --bg-navy-grey: #272d35;
+  --surface-elevated: #2d333b;
+
+  --border-subtle: #3a4048;
+  --border-strong: #4d545e;
+
+  --text-ivory: #eae6df;
+  --text-warm-grey: #b8b2a8;
+  --text-stone-grey: #8d9299;
+
+  /* Meaningful Status Colours (sparse) */
+  --status-normal: #7a8087;
+  --status-warning: #b8873d;
+  --status-disrupted: #a64b44;
+  --status-recovered: #4c7a63;
+
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+
+  --radius-sharp: 2px;
+  --radius-subtle: 4px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background-color: var(--bg-charcoal);
+  color: var(--text-ivory);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
