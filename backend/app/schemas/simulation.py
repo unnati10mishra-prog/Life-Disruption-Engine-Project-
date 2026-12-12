@@ -1,5 +1,6 @@
 """Pydantic schemas for running simulations and inspecting impact results (FR-04..FR-07)."""
 
+from datetime import datetime
 from typing import Literal
 from pydantic import BaseModel, Field
 
@@ -44,6 +45,8 @@ class SimulationRunRequest(BaseModel):
     scenario_name: str = Field(default="Hypothetical Scenario", min_length=2, max_length=160)
     disruption: DisruptionInput
     interventions: list[InterventionInput] = Field(default_factory=list)
+    save: bool = True
+    baseline_simulation_id: str | None = None
 
 
 class NodeStepStateRead(BaseModel):
@@ -103,6 +106,9 @@ class ImpactSummaryRead(BaseModel):
 
 
 class SimulationResultRead(BaseModel):
+    simulation_id: str | None = None
+    created_at: datetime | None = None
+    baseline_simulation_id: str | None = None
     rule_version: str
     is_hypothetical: bool
     disclaimer: str
@@ -114,3 +120,18 @@ class SimulationResultRead(BaseModel):
     node_traces: list[NodeImpactTraceRead]
     impact_summary: ImpactSummaryRead
     methodology_notes: list[str]
+
+
+class SimulationHistorySummary(BaseModel):
+    id: str
+    environment_id: str
+    scenario_name: str
+    rule_version: str
+    baseline_simulation_id: str | None
+    disruption_name: str
+    severity: float
+    intervention_count: int
+    overall_impact_score: float
+    total_affected_count: int
+    total_components: int
+    created_at: datetime

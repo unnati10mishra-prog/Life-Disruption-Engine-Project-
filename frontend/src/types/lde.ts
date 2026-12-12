@@ -189,6 +189,9 @@ export interface ImpactSummary {
 }
 
 export interface SimulationResult {
+  simulationId?: string | null;
+  createdAt?: string | null;
+  baselineSimulationId?: string | null;
   ruleVersion: string;
   isHypothetical: boolean;
   disclaimer: string;
@@ -200,4 +203,19 @@ export interface SimulationResult {
   nodeTraces: NodeImpactTrace[];
   impactSummary: ImpactSummary;
   methodologyNotes: string[];
+}
+
+export interface SimulationHistorySummary {
+  id: string;
+  environmentId: string;
+  scenarioName: string;
+  ruleVersion: string;
+  baselineSimulationId: string | null;
+  disruptionName: string;
+  severity: number;
+  interventionCount: number;
+  overallImpactScore: number;
+  totalAffectedCount: number;
+  totalComponents: number;
+  createdAt: string;
 }

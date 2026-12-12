@@ -12,6 +12,7 @@ import type {
   InterventionConfig,
   Location3D,
   OperationalStatus,
+  SimulationHistorySummary,
   SimulationResult,
 } from "../types/lde";
 
@@ -343,6 +344,9 @@ export async function deleteDependency(
 }
 
 interface ApiSimulationResult {
+  simulation_id?: string | null;
+  created_at?: string | null;
+  baseline_simulation_id?: string | null;
   rule_version: string;
   is_hypothetical: boolean;
   disclaimer: string;
@@ -421,6 +425,9 @@ interface ApiSimulationResult {
 
 export function mapSimulationResult(raw: ApiSimulationResult): SimulationResult {
   return {
+    simulationId: raw.simulation_id ?? null,
+    createdAt: raw.created_at ?? null,
+    baselineSimulationId: raw.baseline_simulation_id ?? null,
     ruleVersion: raw.rule_version,
     isHypothetical: raw.is_hypothetical,
     disclaimer: raw.disclaimer,
@@ -504,6 +511,8 @@ export async function runSimulation(
     scenarioName: string;
     disruption: DisruptionConfig;
     interventions?: InterventionConfig[];
+    save?: boolean;
+    baselineSimulationId?: string | null;
   }
 ): Promise<SimulationResult> {
   const raw = await requestJson<ApiSimulationResult>(
@@ -529,8 +538,60 @@ export async function runSimulation(
           added_backup_capacity: iv.addedBackupCapacity,
           notes: iv.notes ?? "",
         })),
+        save: input.save ?? true,
+        baseline_simulation_id: input.baselineSimulationId ?? null,
       }),
     }
   );
   return mapSimulationResult(raw);
+}
+
+interface ApiSimulationHistorySummary {
+  id: string;
+  environment_id: string;
+  scenario_name: string;
+  rule_version: string;
+  baseline_simulation_id: string | null;
+  disruption_name: string;
+  severity: number;
+  intervention_count: number;
+  overall_impact_score: number;
+  total_affected_count: number;
+  total_components: number;
+  created_at: string;
+}
+
+export async function listSimulations(
+  envId: string
+): Promise<SimulationHistorySummary[]> {
+  const rows = await requestJson<ApiSimulationHistorySummary[]>(
+    `/api/environments/${envId}/simulations`
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    environmentId: r.environment_id,
+    scenarioName: r.scenario_name,
+    ruleVersion: r.rule_version,
+    baselineSimulationId: r.baseline_simulation_id,
+    disruptionName: r.disruption_name,
+    severity: r.severity,
+    interventionCount: r.intervention_count,
+    overallImpactScore: r.overall_impact_score,
+    totalAffectedCount: r.total_affected_count,
+    totalComponents: r.total_components,
+    createdAt: r.created_at,
+  }));
+}
+
+export async function getSavedSimulation(
+  simId: string
+): Promise<SimulationResult> {
+  const raw = await requestJson<ApiSimulationResult>(
+    `/api/simulations/${simId}`
+  );
+  return mapSimulationResult(raw);
+}
+
+export async function deleteSavedSimulation(simId: string): Promise<void> {
+  await requestJson<void>(`/api/simulations/${simId}`, { method: "DELETE" });
 }

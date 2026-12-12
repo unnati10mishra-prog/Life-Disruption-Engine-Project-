@@ -7,9 +7,11 @@ import type {
   EnvironmentType,
   InfrastructureCategory,
   InfrastructureComponent,
+  InterventionConfig,
   Location3D,
   OperationalStatus,
   ScreenId,
+  SimulationHistorySummary,
   SimulationResult,
 } from "./types/lde";
 import * as api from "./api/client";
@@ -17,7 +19,6 @@ import { TopBar } from "./components/layout/TopBar";
 import { LeftSidebar } from "./components/layout/LeftSidebar";
 import { RightInspector } from "./components/layout/RightInspector";
 import { BottomBar } from "./components/layout/BottomBar";
-import { PlaceholderScreen } from "./components/layout/PlaceholderScreen";
 import { OverviewPage } from "./pages/OverviewPage";
 import { EnvironmentsPage } from "./pages/EnvironmentsPage";
 import { InfrastructurePage } from "./pages/InfrastructurePage";
@@ -25,6 +26,8 @@ import { DependenciesPage } from "./pages/DependenciesPage";
 import { DisruptionPage } from "./pages/DisruptionPage";
 import { SimulationPage } from "./pages/SimulationPage";
 import { ImpactPage } from "./pages/ImpactPage";
+import { ComparisonPage } from "./pages/ComparisonPage";
+import { HistoryPage } from "./pages/HistoryPage";
 import {
   CampusScene3D,
   type CameraPreset,
@@ -36,6 +39,7 @@ export default function App() {
   const [activeEnvId, setActiveEnvId] = useState<string | null>(null);
   const [components, setComponents] = useState<InfrastructureComponent[]>([]);
   const [dependencies, setDependencies] = useState<DependencyLink[]>([]);
+  const [history, setHistory] = useState<SimulationHistorySummary[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -43,7 +47,7 @@ export default function App() {
     InfrastructureCategory | "all"
   >("all");
 
-  // Active simulation state (Phase 5)
+  // Active simulation state
   const [activeSimulation, setActiveSimulation] =
     useState<SimulationResult | null>(null);
   const [activeStepIndex, setActiveStepIndex] = useState<number>(0);
@@ -71,12 +75,14 @@ export default function App() {
   }, []);
 
   const loadEnvironmentAssets = useCallback(async (envId: string) => {
-    const [comps, deps] = await Promise.all([
+    const [comps, deps, sims] = await Promise.all([
       api.listComponents(envId),
       api.listDependencies(envId),
+      api.listSimulations(envId),
     ]);
     setComponents(comps);
     setDependencies(deps);
+    setHistory(sims);
     setSelectedId((prev) =>
       prev && comps.some((c) => c.id === prev) ? prev : (comps[0]?.id ?? null)
     );
@@ -116,6 +122,7 @@ export default function App() {
     if (!activeEnvId) {
       setComponents([]);
       setDependencies([]);
+      setHistory([]);
       setSelectedId(null);
       return;
     }
@@ -187,18 +194,63 @@ export default function App() {
 
   const handleRunDisruption = async (
     scenarioName: string,
-    disruption: DisruptionConfig
+    disruption: DisruptionConfig,
+    interventions: InterventionConfig[]
   ) => {
     if (!activeEnvId) return;
     const result = await api.runSimulation(activeEnvId, {
       scenarioName,
       disruption,
-      interventions: [],
+      interventions,
+      save: true,
     });
     setActiveSimulation(result);
     setActiveStepIndex(result.steps.length - 1);
     setSelectedId(disruption.targetComponentId);
+    const sims = await api.listSimulations(activeEnvId);
+    setHistory(sims);
     setActiveScreen("workspace");
+  };
+
+  const handleRunInterventionFromBaseline = async (
+    baseline: SimulationResult,
+    interventions: InterventionConfig[]
+  ): Promise<SimulationResult> => {
+    if (!activeEnvId) {
+      throw new Error("No active environment selected.");
+    }
+    const result = await api.runSimulation(activeEnvId, {
+      scenarioName: `${baseline.scenarioName} — With Interventions`,
+      disruption: baseline.disruption,
+      interventions,
+      save: true,
+      baselineSimulationId: baseline.simulationId ?? null,
+    });
+    setActiveSimulation(result);
+    setActiveStepIndex(result.steps.length - 1);
+    const sims = await api.listSimulations(activeEnvId);
+    setHistory(sims);
+    return result;
+  };
+
+  const handleReopenSimulation = async (simId: string) => {
+    const sim = await api.getSavedSimulation(simId);
+    setActiveSimulation(sim);
+    setActiveStepIndex(sim.steps.length - 1);
+    setSelectedId(sim.disruption.targetComponentId);
+    setActiveScreen("workspace");
+  };
+
+  const handleDeleteSimulation = async (simId: string) => {
+    await api.deleteSavedSimulation(simId);
+    if (activeSimulation?.simulationId === simId) {
+      setActiveSimulation(null);
+      setActiveStepIndex(0);
+    }
+    if (activeEnvId) {
+      const sims = await api.listSimulations(activeEnvId);
+      setHistory(sims);
+    }
   };
 
   const triggerCameraPreset = (preset: CameraPreset) => {
@@ -525,21 +577,23 @@ export default function App() {
           simulation={activeSimulation}
           onNavigate={setActiveScreen}
         />
+      ) : activeScreen === "comparison" ? (
+        <ComparisonPage
+          environmentId={activeEnvId}
+          components={components}
+          history={history}
+          activeSimulation={activeSimulation}
+          onRunInterventionFromBaseline={handleRunInterventionFromBaseline}
+          onNavigate={setActiveScreen}
+        />
       ) : (
-        <PlaceholderScreen
-          screenId={activeScreen}
-          environment={
-            activeEnvironment ?? {
-              id: "none",
-              name: "No Environment Selected",
-              environmentType: "university_campus",
-              description: "",
-              isSyntheticSample: true,
-            }
-          }
-          componentCount={components.length}
-          dependencyCount={dependencies.length}
-          onOpenWorkspace={() => setActiveScreen("workspace")}
+        <HistoryPage
+          environment={activeEnvironment}
+          components={components}
+          dependencies={dependencies}
+          history={history}
+          onReopenSimulation={handleReopenSimulation}
+          onDeleteSimulation={handleDeleteSimulation}
         />
       )}
     </div>

@@ -38,6 +38,7 @@ def get_db() -> Generator[Session, None, None]:
 def init_db() -> None:
     """Create all registered ORM tables if they do not yet exist."""
     import app.models.infrastructure  # noqa: F401
+    import app.models.simulation  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
 

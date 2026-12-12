@@ -79,6 +79,18 @@ This log records architectural decisions, implementation phases, verification ch
 - Integrated live step-by-step cascade playback (`Step 0..N`) into `BottomBar.tsx`, `RightInspector.tsx` (displaying exact rule explanations and contributing sources), and `CampusScene3D` via `App.tsx`.
 - **Verification**:
   - `npm.cmd --prefix frontend run build`: `tsc -b && vite build` succeeded (`668 modules transformed`, built in `15.02s`).
+- **Git**: Committed as `3ebae5b` on `main`.
+
+---
+
+## 2026-12-12 — Phase 6: Interventions, Scenario Comparison, History & Reports (Implemented & Verified)
+- Added `SimulationRecord` ORM model (`backend/app/models/simulation.py`) storing immutable input and result snapshots with `rule_version` and optional `baseline_simulation_id`.
+- Extended `backend/app/api/simulations.py` with history saving on `/simulate`, `GET /api/environments/{env_id}/simulations`, `GET /api/simulations/{sim_id}`, and `DELETE /api/simulations/{sim_id}`.
+- Added optional Intervention configuration to `DisruptionPage.tsx` (FR-07), implemented `ComparisonPage.tsx` (FR-08 side-by-side baseline vs. intervention rerun & comparison), `HistoryPage.tsx` (FR-09 reopen saved runs), and `buildAnalyticalReportMarkdown` (`frontend/src/utils/reportGenerator.ts`) for downloadable/printable reports (FR-10).
+- **Verification**:
+  - `pytest -v` in `backend/`: `9 passed` (including `test_save_reopen_and_compare_intervention_runs`).
+  - `npm.cmd --prefix frontend run build`: `tsc -b && vite build` succeeded (`670 modules transformed`, built in `19.88s`).
+
 
 
 

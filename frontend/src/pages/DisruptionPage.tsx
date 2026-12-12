@@ -4,6 +4,8 @@ import type {
   DisruptionConfig,
   EnvironmentSummary,
   InfrastructureComponent,
+  InterventionCategory,
+  InterventionConfig,
 } from "../types/lde";
 
 interface DisruptionPageProps {
@@ -12,7 +14,8 @@ interface DisruptionPageProps {
   initialDraft: DisruptionConfig | null;
   onRunDisruption: (
     scenarioName: string,
-    disruption: DisruptionConfig
+    disruption: DisruptionConfig,
+    interventions: InterventionConfig[]
   ) => Promise<void>;
 }
 
@@ -41,6 +44,13 @@ export function DisruptionPage({
       "Hypothetical equipment failure used to evaluate downstream service dependencies."
   );
 
+  // Optional interventions (FR-07)
+  const [interventions, setInterventions] = useState<InterventionConfig[]>([]);
+  const [ivName, setIvName] = useState("Backup Generator / Buffer");
+  const [ivTargetId, setIvTargetId] = useState("");
+  const [ivType, setIvType] = useState<InterventionCategory>("backup_power");
+  const [ivCapacity, setIvCapacity] = useState<number>(0.4);
+
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -55,6 +65,22 @@ export function DisruptionPage({
   }
 
   const effectiveTarget = targetId || components[0]?.id || "";
+  const effectiveIvTarget =
+    ivTargetId || components[1]?.id || components[0]?.id || "";
+
+  const handleAddIntervention = () => {
+    if (!effectiveIvTarget || !ivName.trim()) return;
+    setInterventions((prev) => [
+      ...prev,
+      {
+        id: `iv-${Date.now()}-${prev.length + 1}`,
+        name: ivName.trim(),
+        targetComponentId: effectiveIvTarget,
+        interventionType: ivType,
+        addedBackupCapacity: ivCapacity,
+      },
+    ]);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,16 +91,20 @@ export function DisruptionPage({
       durationHours.trim() === "" ? null : Number(durationHours);
 
     try {
-      await onRunDisruption(scenarioName.trim() || "Hypothetical Scenario", {
-        name: disruptionName.trim(),
-        targetComponentId: effectiveTarget,
-        disruptionType: category,
-        severity,
-        startStep: 0,
-        durationHours:
-          parsedDuration && parsedDuration > 0 ? parsedDuration : null,
-        description: description.trim(),
-      });
+      await onRunDisruption(
+        scenarioName.trim() || "Hypothetical Scenario",
+        {
+          name: disruptionName.trim(),
+          targetComponentId: effectiveTarget,
+          disruptionType: category,
+          severity,
+          startStep: 0,
+          durationHours:
+            parsedDuration && parsedDuration > 0 ? parsedDuration : null,
+          description: description.trim(),
+        },
+        interventions
+      );
     } catch (err: unknown) {
       setError(
         err instanceof Error ? err.message : "Failed to run simulation"
@@ -84,12 +114,14 @@ export function DisruptionPage({
     }
   };
 
+  const compById = new Map(components.map((c) => [c.id, c]));
+
   return (
     <div className="lde-page-wide">
       <div className="lde-page-header">
         <div>
           <h1 style={{ margin: 0, fontSize: "18px", fontWeight: 600 }}>
-            Disruption Configuration (FR-04)
+            Disruption & Intervention Configuration (FR-04 / FR-07)
           </h1>
           <p
             style={{
@@ -99,8 +131,7 @@ export function DisruptionPage({
             }}
           >
             Environment: <strong>{environment.name}</strong> — Configure a
-            controlled hypothetical event to test cascading infrastructure
-            behavior.
+            controlled hypothetical disruption and optional mitigation measures.
           </p>
         </div>
       </div>
@@ -121,156 +152,299 @@ export function DisruptionPage({
 
       {error && <div className="lde-error-banner">{error}</div>}
 
-      <form
-        className="lde-panel-box"
-        style={{ maxWidth: "720px" }}
-        onSubmit={handleSubmit}
-      >
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "1fr 1fr",
-            gap: "12px",
-          }}
-        >
+      <div className="lde-grid-2">
+        <form className="lde-panel-box" onSubmit={handleSubmit}>
+          <h2 className="lde-panel-title" style={{ marginBottom: "12px" }}>
+            Disruption Event Parameters
+          </h2>
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "1fr 1fr",
+              gap: "12px",
+            }}
+          >
+            <div className="lde-form-row">
+              <label className="lde-form-label" htmlFor="sim-scenario-name">
+                Scenario Name
+              </label>
+              <input
+                id="sim-scenario-name"
+                className="lde-input"
+                required
+                minLength={2}
+                value={scenarioName}
+                onChange={(e) => setScenarioName(e.target.value)}
+              />
+            </div>
+
+            <div className="lde-form-row">
+              <label className="lde-form-label" htmlFor="sim-disruption-name">
+                Disruption Event Name
+              </label>
+              <input
+                id="sim-disruption-name"
+                className="lde-input"
+                required
+                minLength={2}
+                value={disruptionName}
+                onChange={(e) => setDisruptionName(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "1.4fr 1fr",
+              gap: "12px",
+            }}
+          >
+            <div className="lde-form-row">
+              <label className="lde-form-label" htmlFor="sim-target">
+                Target Component
+              </label>
+              <select
+                id="sim-target"
+                className="lde-input"
+                value={effectiveTarget}
+                onChange={(e) => setTargetId(e.target.value)}
+              >
+                {components.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.code} — {c.name} ({c.category})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="lde-form-row">
+              <label className="lde-form-label" htmlFor="sim-category">
+                Disruption Category
+              </label>
+              <select
+                id="sim-category"
+                className="lde-input"
+                value={category}
+                onChange={(e) =>
+                  setCategory(e.target.value as DisruptionCategory)
+                }
+              >
+                <option value="power_outage">Power Outage</option>
+                <option value="water_shortage">Water Shortage</option>
+                <option value="network_failure">Network Failure</option>
+                <option value="equipment_fault">Equipment Fault</option>
+                <option value="physical_access">Physical Access</option>
+                <option value="weather_stress">Weather Stress</option>
+              </select>
+            </div>
+          </div>
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "1.5fr 1fr",
+              gap: "12px",
+              alignItems: "center",
+            }}
+          >
+            <div className="lde-form-row">
+              <label className="lde-form-label" htmlFor="sim-severity">
+                Initial Severity: {Math.round(severity * 100)}% loss
+              </label>
+              <input
+                id="sim-severity"
+                type="range"
+                min={0.1}
+                max={1.0}
+                step={0.05}
+                value={severity}
+                onChange={(e) => setSeverity(Number(e.target.value))}
+              />
+            </div>
+
+            <div className="lde-form-row">
+              <label className="lde-form-label" htmlFor="sim-duration">
+                Optional Duration (Hours)
+              </label>
+              <input
+                id="sim-duration"
+                type="number"
+                min={0.5}
+                step={0.5}
+                className="lde-input"
+                value={durationHours}
+                onChange={(e) => setDurationHours(e.target.value)}
+              />
+            </div>
+          </div>
+
           <div className="lde-form-row">
-            <label className="lde-form-label" htmlFor="sim-scenario-name">
-              Scenario Name
+            <label className="lde-form-label" htmlFor="sim-desc">
+              Scenario Description & Assumptions
+            </label>
+            <textarea
+              id="sim-desc"
+              className="lde-input"
+              rows={3}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+            />
+          </div>
+
+          <div style={{ display: "flex", gap: "10px", marginTop: "14px" }}>
+            <button
+              type="submit"
+              className="lde-btn"
+              disabled={busy || components.length === 0}
+            >
+              {busy
+                ? "Running & Saving..."
+                : `Run & Save Simulation (${interventions.length} interventions)`}
+            </button>
+          </div>
+        </form>
+
+        <div className="lde-panel-box">
+          <h2 className="lde-panel-title" style={{ marginBottom: "12px" }}>
+            Optional Interventions (FR-07)
+          </h2>
+
+          <div className="lde-form-row">
+            <label className="lde-form-label" htmlFor="iv-name">
+              Intervention Measure
             </label>
             <input
-              id="sim-scenario-name"
+              id="iv-name"
               className="lde-input"
-              required
-              minLength={2}
-              value={scenarioName}
-              onChange={(e) => setScenarioName(e.target.value)}
+              value={ivName}
+              onChange={(e) => setIvName(e.target.value)}
             />
           </div>
 
           <div className="lde-form-row">
-            <label className="lde-form-label" htmlFor="sim-disruption-name">
-              Disruption Event Name
-            </label>
-            <input
-              id="sim-disruption-name"
-              className="lde-input"
-              required
-              minLength={2}
-              value={disruptionName}
-              onChange={(e) => setDisruptionName(e.target.value)}
-            />
-          </div>
-        </div>
-
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "1.4fr 1fr",
-            gap: "12px",
-          }}
-        >
-          <div className="lde-form-row">
-            <label className="lde-form-label" htmlFor="sim-target">
+            <label className="lde-form-label" htmlFor="iv-target">
               Target Component
             </label>
             <select
-              id="sim-target"
+              id="iv-target"
               className="lde-input"
-              value={effectiveTarget}
-              onChange={(e) => setTargetId(e.target.value)}
+              value={effectiveIvTarget}
+              onChange={(e) => setIvTargetId(e.target.value)}
             >
               {components.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.code} — {c.name} ({c.category})
+                  {c.code} — {c.name}
                 </option>
               ))}
             </select>
           </div>
 
-          <div className="lde-form-row">
-            <label className="lde-form-label" htmlFor="sim-category">
-              Disruption Category
-            </label>
-            <select
-              id="sim-category"
-              className="lde-input"
-              value={category}
-              onChange={(e) =>
-                setCategory(e.target.value as DisruptionCategory)
-              }
-            >
-              <option value="power_outage">Power Outage</option>
-              <option value="water_shortage">Water Shortage</option>
-              <option value="network_failure">Network Failure</option>
-              <option value="equipment_fault">Equipment Fault</option>
-              <option value="physical_access">Physical Access</option>
-              <option value="weather_stress">Weather Stress</option>
-            </select>
-          </div>
-        </div>
-
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "1.5fr 1fr",
-            gap: "12px",
-            alignItems: "center",
-          }}
-        >
-          <div className="lde-form-row">
-            <label className="lde-form-label" htmlFor="sim-severity">
-              Initial Severity: {Math.round(severity * 100)}% loss
-            </label>
-            <input
-              id="sim-severity"
-              type="range"
-              min={0.1}
-              max={1.0}
-              step={0.05}
-              value={severity}
-              onChange={(e) => setSeverity(Number(e.target.value))}
-            />
-          </div>
-
-          <div className="lde-form-row">
-            <label className="lde-form-label" htmlFor="sim-duration">
-              Optional Duration (Hours)
-            </label>
-            <input
-              id="sim-duration"
-              type="number"
-              min={0.5}
-              step={0.5}
-              className="lde-input"
-              value={durationHours}
-              onChange={(e) => setDurationHours(e.target.value)}
-            />
-          </div>
-        </div>
-
-        <div className="lde-form-row">
-          <label className="lde-form-label" htmlFor="sim-desc">
-            Scenario Description & Assumptions
-          </label>
-          <textarea
-            id="sim-desc"
-            className="lde-input"
-            rows={3}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-          />
-        </div>
-
-        <div style={{ display: "flex", gap: "10px", marginTop: "14px" }}>
-          <button
-            type="submit"
-            className="lde-btn"
-            disabled={busy || components.length === 0}
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "1fr 1fr",
+              gap: "8px",
+            }}
           >
-            {busy ? "Running Simulation..." : "Run Cascading Simulation & View 3D"}
+            <div className="lde-form-row">
+              <label className="lde-form-label" htmlFor="iv-type">
+                Intervention Type
+              </label>
+              <select
+                id="iv-type"
+                className="lde-input"
+                value={ivType}
+                onChange={(e) =>
+                  setIvType(e.target.value as InterventionCategory)
+                }
+              >
+                <option value="backup_power">Backup Power</option>
+                <option value="alternative_water">Alternative Water</option>
+                <option value="backup_connectivity">Backup Connectivity</option>
+                <option value="extra_storage">Extra Storage</option>
+                <option value="alternate_transport">Alternate Transport</option>
+              </select>
+            </div>
+
+            <div className="lde-form-row">
+              <label className="lde-form-label" htmlFor="iv-cap">
+                Added Buffer: +{Math.round(ivCapacity * 100)}%
+              </label>
+              <input
+                id="iv-cap"
+                type="range"
+                min={0.05}
+                max={1.0}
+                step={0.05}
+                value={ivCapacity}
+                onChange={(e) => setIvCapacity(Number(e.target.value))}
+              />
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="lde-btn-ghost"
+            onClick={handleAddIntervention}
+          >
+            + Add Intervention to Run
           </button>
+
+          <div style={{ marginTop: "14px" }}>
+            {interventions.length === 0 ? (
+              <div style={{ fontSize: "11.5px", color: "var(--text-stone-grey)" }}>
+                No interventions attached (this run will serve as a clean
+                Baseline).
+              </div>
+            ) : (
+              interventions.map((iv) => {
+                const target = compById.get(iv.targetComponentId);
+                return (
+                  <div
+                    key={iv.id}
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      padding: "6px 8px",
+                      marginBottom: "6px",
+                      backgroundColor: "var(--bg-navy-grey)",
+                      border: "1px solid var(--border-subtle)",
+                      fontSize: "11.5px",
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 500 }}>{iv.name}</div>
+                      <div
+                        style={{
+                          fontFamily: "var(--font-mono)",
+                          fontSize: "10.5px",
+                          color: "var(--text-stone-grey)",
+                        }}
+                      >
+                        {target?.code ?? "?"} · +{Math.round(iv.addedBackupCapacity * 100)}% buffer
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="lde-btn-danger"
+                      onClick={() =>
+                        setInterventions((prev) =>
+                          prev.filter((item) => item.id !== iv.id)
+                        )
+                      }
+                    >
+                      Remove
+                    </button>
+                  </div>
+                );
+              })
+            )}
+          </div>
         </div>
-      </form>
+      </div>
     </div>
   );
 }
