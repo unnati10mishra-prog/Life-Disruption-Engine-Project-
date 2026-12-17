@@ -11,7 +11,11 @@ A multi-environment infrastructure disruption simulation platform with a realist
 - **Environment Management (FR-01):** Create, edit, open, and delete multi-environment models (University Campus, Hospital, City, Industrial), plus one-click synthetic campus seeding.
 - **Infrastructure & Dependency Modelling (FR-02 / FR-03):** Manage assets with criticality (`1–5`), backup buffers (`0–100%`), and 3D footprints; define directed dependencies with strength (`0.0–1.0`) and inspect them on an interactive **2D Dependency Graph** (React Flow) and **3D Workspace**.
 - **Transparent Cascading Simulation (FR-04 / FR-05 / FR-06):** Configure hypothetical disruptions, propagate direct and indirect effects via bounded Noisy-OR rules in NetworkX, scrub step-by-step cascades (`Step 0..N`) in 3D, and audit every formula input.
-- **Interventions, Comparison & History (FR-07 / FR-08 / FR-09 / FR-10):** Test mitigation measures (backup power, water, connectivity, storage, transport), compare Baseline vs. Intervention runs side-by-side, reopen frozen historical snapshots, and export/print clearly labelled Markdown reports.
+- **Verification & Cloud Deployment (v2.0):**
+  - Role-based access (`admin`, `analyst`, `decision_maker`) with JWT authentication
+  - Recovery-time curves & multi-disruption simulation engine (`v2.0`)
+  - Interactive 3D layout gizmos (`Edit 3D Layout`) and Blender `.glb` model support
+  - Docker Compose (`docker-compose.yml`), Render Blueprint (`render.yaml`), and Alembic migrations — see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ---
 

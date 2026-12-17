@@ -183,6 +183,18 @@ This log records architectural decisions, implementation phases, verification ch
 - **Verification**:
   - `pytest -v` in `backend/`: `20 passed` (`10.41s`), including `test_unauthenticated_requests_rejected_while_health_is_public`, `test_registration_rejects_admin_escalation_and_allows_analyst`, and `test_role_permissions_enforced_across_admin_analyst_and_decision_maker`.
   - `npm.cmd --prefix frontend run build`: `tsc -b && vite build` succeeded (`674 modules transformed`, `9.70s`).
+- **Git**: Committed as `561b079` and pushed to `origin/main`.
+
+---
+
+## 2026-12-17 — v2.0 Phase D: PostgreSQL & Cloud Deployment Packaging (Completed & Verified)
+- Added `VITE_API_BASE_URL` support (`frontend/src/api/client.ts`, `frontend/src/vite-env.d.ts`, `frontend/.env.example`) and comma-separated `CORS_ORIGINS` parsing (`backend/app/core/config.py`) for split static/API deployments.
+- Added containerized deployment files (`backend/Dockerfile`, `backend/.dockerignore`, `frontend/Dockerfile`, `frontend/.dockerignore`, `frontend/nginx.conf`, `docker-compose.yml` with PostgreSQL 16 + Alembic startup).
+- Added Render Blueprint (`render.yaml`) and complete deployment guide (`docs/DEPLOYMENT.md`), and updated `README.md` and `backend/.env.example`.
+- **Verification (after all final edits)**:
+  - `pytest -v` in `backend/`: `21 passed` (`7.93s`), including Alembic full `0001 -> 0003` migration verification (`users`, `environments`, `infrastructure_components.recovery_hours_base`, `dependencies`, `simulations`) and comma-separated `CORS_ORIGINS` parsing.
+  - `npm.cmd --prefix frontend run build`: `tsc -b && vite build` succeeded (`674 modules transformed`, `16.17s`).
+
 
 
 

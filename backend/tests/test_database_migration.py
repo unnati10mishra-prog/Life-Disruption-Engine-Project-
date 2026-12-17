@@ -6,7 +6,7 @@ from alembic.config import Config
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import Session
 
-from app.core.config import normalize_database_url
+from app.core.config import Settings, normalize_database_url
 from app.core.database import Base
 from app.models.infrastructure import Environment
 from app.models.simulation import SimulationRecord
@@ -32,7 +32,7 @@ def test_normalize_database_url_variants() -> None:
 
 
 def test_alembic_initial_migration_creates_expected_tables(tmp_path: Path) -> None:
-    """Run Alembic upgrade head against a fresh DB and verify all 4 tables exist."""
+    """Run Alembic upgrade head against a fresh DB and verify all v2.0 tables and columns exist."""
     db_file = tmp_path / "alembic_test.db"
     db_url = f"sqlite:///{db_file.as_posix()}"
 
@@ -44,15 +44,25 @@ def test_alembic_initial_migration_creates_expected_tables(tmp_path: Path) -> No
     command.upgrade(alembic_cfg, "head")
 
     engine = create_engine(db_url)
-    tables = set(inspect(engine).get_table_names())
+    insp = inspect(engine)
+    tables = set(insp.get_table_names())
     assert {
         "environments",
         "infrastructure_components",
         "dependencies",
         "simulations",
+        "users",
         "alembic_version",
     }.issubset(tables)
+    comp_cols = {col["name"] for col in insp.get_columns("infrastructure_components")}
+    assert "recovery_hours_base" in comp_cols
     engine.dispose()
+
+
+def test_settings_accepts_comma_separated_cors_origins() -> None:
+    """Verify CORS_ORIGINS env values accept comma-separated strings for PaaS hosting."""
+    parsed = Settings(cors_origins="https://app.example.com, http://localhost:5173")
+    assert parsed.cors_origins == ["https://app.example.com", "http://localhost:5173"]
 
 
 def test_copy_database_records_is_complete_and_idempotent(tmp_path: Path) -> None:

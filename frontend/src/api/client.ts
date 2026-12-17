@@ -20,6 +20,11 @@ import type {
 } from "../types/lde";
 
 const TOKEN_STORAGE_KEY = "lde_auth_token";
+const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
+
+function apiUrl(path: string): string {
+  return `${API_BASE}${path}`;
+}
 
 export function getAuthToken(): string | null {
   return window.localStorage.getItem(TOKEN_STORAGE_KEY);
@@ -76,7 +81,7 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
     ? { Authorization: `Bearer ${token}` }
     : {};
 
-  const res = await fetch(url, {
+  const res = await fetch(apiUrl(url), {
     headers: {
       "Content-Type": "application/json",
       ...authHeader,
@@ -162,7 +167,7 @@ function mapDependency(row: ApiDependency): DependencyLink {
 
 export async function checkHealth(): Promise<boolean> {
   try {
-    const res = await fetch("/api/health");
+    const res = await fetch(apiUrl("/api/health"));
     return res.ok;
   } catch {
     return false;
