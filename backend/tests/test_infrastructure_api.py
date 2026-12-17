@@ -8,7 +8,9 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.core.database import Base, get_db
+from app.core.security import get_current_user
 from app.main import app
+from app.models.user import User
 
 
 @pytest.fixture()
@@ -39,6 +41,14 @@ def test_client() -> Generator[TestClient, None, None]:
             db.close()
 
     app.dependency_overrides[get_db] = _override_get_db
+    app.dependency_overrides[get_current_user] = lambda: User(
+        id="test-admin",
+        email="admin@test.local",
+        full_name="Test Admin",
+        role="admin",
+        password_hash="x",
+        is_active=True,
+    )
     with TestClient(app) as client:
         yield client
     app.dependency_overrides.clear()

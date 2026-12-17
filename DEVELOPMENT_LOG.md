@@ -171,6 +171,19 @@ This log records architectural decisions, implementation phases, verification ch
 - **Verification**:
   - `pytest -v` in `backend/`: `17 passed` (`5.87s`), including `test_component_custom_glb_and_rotation_persists`.
   - `npm.cmd --prefix frontend run build`: `tsc -b && vite build` succeeded (`673 modules transformed`, `12.72s`).
+- **Git**: Committed as `14b5013` and pushed to `origin/main`.
+
+---
+
+## 2026-12-17 — v2.0 Phase C: User Accounts & SRS Role Permissions (Implemented & Verified)
+- Installed `PyJWT>=2.9.0,<3.0.0` and added salted PBKDF2-HMAC-SHA256 password hashing + JWT auth & RBAC dependencies (`backend/app/core/security.py`).
+- Added `User` ORM model (`backend/app/models/user.py`), Alembic migration `0003_v2_users_auth.py`, auth schemas (`backend/app/schemas/auth.py`), `/api/auth/*` + `/api/users` endpoints (`backend/app/api/auth.py`), and demo role seeder (`backend/app/seeds/user_seed.py`).
+- Enforced SRS Section 2 permissions across all routers (`admin` for Environment/Component/Dependency CRUD & role updates; `admin`/`analyst` for simulations & history writes; all signed-in roles including `decision_maker` for read-only inspection).
+- Added `LoginPage.tsx` (with 1-click Demo Role sign-in + self-registration), role badge & Sign Out in `TopBar.tsx`, Admin Team Role Manager in `EnvironmentsPage.tsx`, and token injection in `api/client.ts`.
+- **Verification**:
+  - `pytest -v` in `backend/`: `20 passed` (`10.41s`), including `test_unauthenticated_requests_rejected_while_health_is_public`, `test_registration_rejects_admin_escalation_and_allows_analyst`, and `test_role_permissions_enforced_across_admin_analyst_and_decision_maker`.
+  - `npm.cmd --prefix frontend run build`: `tsc -b && vite build` succeeded (`674 modules transformed`, `9.70s`).
+
 
 
 

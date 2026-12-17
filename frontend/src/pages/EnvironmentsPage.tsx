@@ -1,7 +1,14 @@
-import { useState } from "react";
-import type { EnvironmentSummary, EnvironmentType } from "../types/lde";
+import { useEffect, useState } from "react";
+import type {
+  AuthUser,
+  EnvironmentSummary,
+  EnvironmentType,
+  UserRole,
+} from "../types/lde";
+import * as api from "../api/client";
 
 interface EnvironmentsPageProps {
+  currentUser: AuthUser;
   environments: EnvironmentSummary[];
   activeEnvironmentId: string | null;
   onSelectEnvironment: (id: string) => void;
@@ -47,6 +54,7 @@ const PRESET_SAMPLES: {
 ];
 
 export function EnvironmentsPage({
+  currentUser,
   environments,
   activeEnvironmentId,
   onSelectEnvironment,
@@ -55,13 +63,25 @@ export function EnvironmentsPage({
   onDeleteEnvironment,
   onSeedPreset,
 }: EnvironmentsPageProps) {
+  const isAdmin = currentUser.role === "admin";
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [envType, setEnvType] =
     useState<EnvironmentType>("university_campus");
+  const [users, setUsers] = useState<AuthUser[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    api
+      .listUsers()
+      .then(setUsers)
+      .catch(() => {
+        // Ignore non-admin fetch errors
+      });
+  }, [isAdmin]);
 
   const resetForm = () => {
     setEditingId(null);
@@ -346,7 +366,7 @@ export function EnvironmentsPage({
           </div>
 
           <div style={{ display: "flex", gap: "8px", marginTop: "12px" }}>
-            <button type="submit" className="lde-btn" disabled={busy}>
+            <button type="submit" className="lde-btn" disabled={busy || !isAdmin}>
               {editingId ? "Save Changes" : "Create Environment"}
             </button>
             {editingId && (
@@ -359,8 +379,78 @@ export function EnvironmentsPage({
               </button>
             )}
           </div>
+          {!isAdmin && (
+            <p
+              style={{
+                fontSize: "11px",
+                color: "var(--status-warning)",
+                marginTop: "10px",
+                marginBottom: 0,
+              }}
+            >
+              Read-only for {currentUser.role.replace("_", " ")} accounts. Sign
+              in as an Environment Administrator to create or edit environments.
+            </p>
+          )}
         </form>
       </div>
+
+      {isAdmin && users.length > 0 && (
+        <div className="lde-panel-box">
+          <h2 className="lde-panel-title" style={{ marginBottom: "10px" }}>
+            Team & Role Permissions (Administrator Only)
+          </h2>
+          <table className="lde-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Role</th>
+              </tr>
+            </thead>
+            <tbody>
+              {users.map((u) => (
+                <tr key={u.id}>
+                  <td>{u.fullName}</td>
+                  <td style={{ fontFamily: "var(--font-mono)", fontSize: "11px" }}>
+                    {u.email}
+                  </td>
+                  <td>
+                    <select
+                      aria-label={`Role for ${u.email}`}
+                      className="lde-select-compact"
+                      disabled={u.id === currentUser.id}
+                      value={u.role}
+                      onChange={async (e) => {
+                        const nextRole = e.target.value as UserRole;
+                        setError(null);
+                        try {
+                          const updated = await api.updateUserRole(u.id, nextRole);
+                          setUsers((prev) =>
+                            prev.map((item) =>
+                              item.id === u.id ? updated : item
+                            )
+                          );
+                        } catch (err: unknown) {
+                          setError(
+                            err instanceof Error
+                              ? err.message
+                              : "Role update failed"
+                          );
+                        }
+                      }}
+                    >
+                      <option value="admin">Environment Admin</option>
+                      <option value="analyst">Analyst / Researcher</option>
+                      <option value="decision_maker">Decision Maker</option>
+                    </select>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

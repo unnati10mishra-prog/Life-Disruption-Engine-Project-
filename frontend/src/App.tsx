@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type {
+  AuthUser,
   DependencyLink,
   DependencyType,
   DisruptionConfig,
@@ -28,6 +29,7 @@ import { SimulationPage } from "./pages/SimulationPage";
 import { ImpactPage } from "./pages/ImpactPage";
 import { ComparisonPage } from "./pages/ComparisonPage";
 import { HistoryPage } from "./pages/HistoryPage";
+import { LoginPage } from "./pages/LoginPage";
 import {
   CampusScene3D,
   type CameraPreset,
@@ -35,6 +37,9 @@ import {
 import { CompassBadge } from "./components/icons/ArchIcons";
 
 export default function App() {
+  const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
+  const [authChecked, setAuthChecked] = useState<boolean>(false);
+
   const [activeScreen, setActiveScreen] = useState<ScreenId>("workspace");
   const [environments, setEnvironments] = useState<EnvironmentSummary[]>([]);
   const [activeEnvId, setActiveEnvId] = useState<string | null>(null);
@@ -115,17 +120,27 @@ export default function App() {
         setApiError(
           "Backend API is offline. Start FastAPI with uvicorn app.main:app --reload."
         );
+        setAuthChecked(true);
         return;
       }
+
+      const token = api.getAuthToken();
+      if (!token) {
+        setAuthChecked(true);
+        return;
+      }
+
       try {
+        const user = await api.getCurrentUser();
+        if (cancelled) return;
+        setCurrentUser(user);
         await loadEnvironments();
         setApiError(null);
-      } catch (err: unknown) {
-        if (!cancelled) {
-          setApiError(
-            err instanceof Error ? err.message : "Failed to load environments"
-          );
-        }
+      } catch {
+        api.clearAuthToken();
+        if (!cancelled) setCurrentUser(null);
+      } finally {
+        if (!cancelled) setAuthChecked(true);
       }
     })();
     return () => {
@@ -137,7 +152,7 @@ export default function App() {
     setActiveSimulation(null);
     setActiveStepIndex(0);
     setIsPlayingCascade(false);
-    if (!activeEnvId) {
+    if (!currentUser || !activeEnvId) {
       setComponents([]);
       setDependencies([]);
       setHistory([]);
@@ -149,7 +164,7 @@ export default function App() {
         err instanceof Error ? err.message : "Failed to load environment assets"
       );
     });
-  }, [activeEnvId, loadEnvironmentAssets]);
+  }, [currentUser, activeEnvId, loadEnvironmentAssets]);
 
   // Auto-playback timer for cascading simulation steps
   useEffect(() => {
@@ -442,9 +457,46 @@ export default function App() {
     ]);
   };
 
+  const handleLogout = () => {
+    api.clearAuthToken();
+    setCurrentUser(null);
+    setEnvironments([]);
+    setActiveEnvId(null);
+    setActiveSimulation(null);
+    setEditLayoutMode(false);
+  };
+
+  const handleAuthenticated = (user: AuthUser) => {
+    setCurrentUser(user);
+    setApiError(null);
+    if (user.role !== "admin") {
+      setEditLayoutMode(false);
+    }
+    void loadEnvironments();
+  };
+
+  if (!authChecked) {
+    return (
+      <div
+        className="lde-shell"
+        style={{ display: "grid", placeItems: "center", fontSize: "13px", color: "var(--text-warm-grey)" }}
+      >
+        Initializing Life Disruption Engine...
+      </div>
+    );
+  }
+
+  if (!currentUser) {
+    return <LoginPage onAuthenticated={handleAuthenticated} />;
+  }
+
+  const canEditModel = currentUser.role === "admin";
+
   return (
     <div className="lde-shell">
       <TopBar
+        currentUser={currentUser}
+        onLogout={handleLogout}
         environments={environments}
         activeEnvironmentId={activeEnvId}
         onSelectEnvironment={setActiveEnvId}
@@ -539,14 +591,16 @@ export default function App() {
                   >
                     Grid: {showGrid ? "ON" : "OFF"}
                   </button>
-                  <button
-                    type="button"
-                    className={`lde-btn-ghost ${editLayoutMode ? "is-active" : ""}`}
-                    onClick={() => setEditLayoutMode((v) => !v)}
-                  >
-                    Edit 3D Layout: {editLayoutMode ? "ON" : "OFF"}
-                  </button>
-                  {editLayoutMode && (
+                  {canEditModel && (
+                    <button
+                      type="button"
+                      className={`lde-btn-ghost ${editLayoutMode ? "is-active" : ""}`}
+                      onClick={() => setEditLayoutMode((v) => !v)}
+                    >
+                      Edit 3D Layout: {editLayoutMode ? "ON" : "OFF"}
+                    </button>
+                  )}
+                  {canEditModel && editLayoutMode && (
                     <button
                       type="button"
                       className="lde-btn-ghost is-active"
@@ -682,6 +736,7 @@ export default function App() {
         />
       ) : activeScreen === "environments" ? (
         <EnvironmentsPage
+          currentUser={currentUser}
           environments={environments}
           activeEnvironmentId={activeEnvId}
           onSelectEnvironment={(id) => {

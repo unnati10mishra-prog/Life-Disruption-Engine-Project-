@@ -40,6 +40,7 @@ def init_db() -> None:
     """Create all registered ORM tables and ensure v2.0 additive columns exist on SQLite."""
     import app.models.infrastructure  # noqa: F401
     import app.models.simulation  # noqa: F401
+    import app.models.user  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
 

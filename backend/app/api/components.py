@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.api.common import get_environment_or_404
 from app.core.database import get_db
+from app.core.security import get_current_user, require_roles
 from app.models.infrastructure import InfrastructureComponent
 from app.schemas.infrastructure import (
     ComponentCreate,
@@ -41,6 +42,7 @@ def _get_component_or_404(
 def list_components(
     env_id: str,
     db: Session = Depends(get_db),
+    _user=Depends(get_current_user),
 ) -> list[InfrastructureComponent]:
     """List all infrastructure components belonging to an environment."""
     get_environment_or_404(db, env_id)
@@ -57,8 +59,9 @@ def create_component(
     env_id: str,
     payload: ComponentCreate,
     db: Session = Depends(get_db),
+    _admin=Depends(require_roles("admin")),
 ) -> InfrastructureComponent:
-    """Add a new infrastructure component to an environment."""
+    """Add a new infrastructure component to an environment (Admin only)."""
     get_environment_or_404(db, env_id)
     data = payload.model_dump()
     comp = InfrastructureComponent(environment_id=env_id, **data)
@@ -74,8 +77,9 @@ def update_component(
     comp_id: str,
     payload: ComponentUpdate,
     db: Session = Depends(get_db),
+    _admin=Depends(require_roles("admin")),
 ) -> InfrastructureComponent:
-    """Update an existing infrastructure component."""
+    """Update an existing infrastructure component (Admin only)."""
     get_environment_or_404(db, env_id)
     comp = _get_component_or_404(db, env_id, comp_id)
     updates = payload.model_dump(exclude_unset=True)
@@ -91,6 +95,7 @@ def delete_component(
     env_id: str,
     comp_id: str,
     db: Session = Depends(get_db),
+    _admin=Depends(require_roles("admin")),
 ) -> Response:
     """Remove a component and cascade-delete any dependencies attached to it."""
     get_environment_or_404(db, env_id)

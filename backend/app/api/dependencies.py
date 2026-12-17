@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.api.common import get_environment_or_404
 from app.core.database import get_db
+from app.core.security import get_current_user, require_roles
 from app.models.infrastructure import Dependency, InfrastructureComponent
 from app.schemas.infrastructure import (
     DependencyCreate,
@@ -37,6 +38,7 @@ def _get_dependency_or_404(db: Session, env_id: str, dep_id: str) -> Dependency:
 def list_dependencies(
     env_id: str,
     db: Session = Depends(get_db),
+    _user=Depends(get_current_user),
 ) -> list[Dependency]:
     """List all directed dependencies in an environment."""
     get_environment_or_404(db, env_id)
@@ -53,8 +55,9 @@ def create_dependency(
     env_id: str,
     payload: DependencyCreate,
     db: Session = Depends(get_db),
+    _admin=Depends(require_roles("admin")),
 ) -> Dependency:
-    """Create a directed dependency between two components in the same environment."""
+    """Create a directed dependency between two components (Admin only)."""
     get_environment_or_404(db, env_id)
 
     src = (
@@ -100,8 +103,9 @@ def update_dependency(
     dep_id: str,
     payload: DependencyUpdate,
     db: Session = Depends(get_db),
+    _admin=Depends(require_roles("admin")),
 ) -> Dependency:
-    """Update dependency type, strength, or description."""
+    """Update dependency type, strength, or description (Admin only)."""
     get_environment_or_404(db, env_id)
     dep = _get_dependency_or_404(db, env_id, dep_id)
     for field, value in payload.model_dump(exclude_unset=True).items():
@@ -123,8 +127,9 @@ def delete_dependency(
     env_id: str,
     dep_id: str,
     db: Session = Depends(get_db),
+    _admin=Depends(require_roles("admin")),
 ) -> Response:
-    """Remove a dependency relationship."""
+    """Remove a dependency relationship (Admin only)."""
     get_environment_or_404(db, env_id)
     dep = _get_dependency_or_404(db, env_id, dep_id)
     db.delete(dep)

@@ -22,8 +22,11 @@ class Settings(BaseSettings):
     """Central configuration for the LDE backend API."""
 
     app_name: str = "Life Disruption Engine API"
-    app_version: str = "0.1.0"
+    app_version: str = "2.0.0"
     database_url: str = "sqlite:///./lde_dev.db"
+    jwt_secret: str = "lde-dev-local-secret-change-in-production-2026"
+    jwt_algorithm: str = "HS256"
+    jwt_expire_minutes: int = 720
     cors_origins: list[str] = [
         "http://localhost:5173",
         "http://127.0.0.1:5173",

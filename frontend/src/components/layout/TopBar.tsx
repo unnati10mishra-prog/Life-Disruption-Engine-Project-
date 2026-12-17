@@ -1,7 +1,9 @@
-import type { EnvironmentSummary, ScreenId } from "../../types/lde";
+import type { AuthUser, EnvironmentSummary, ScreenId } from "../../types/lde";
 import { BrandEmblem } from "../icons/ArchIcons";
 
 interface TopBarProps {
+  currentUser: AuthUser;
+  onLogout: () => void;
   environments: EnvironmentSummary[];
   activeEnvironmentId: string | null;
   onSelectEnvironment: (envId: string) => void;
@@ -24,6 +26,8 @@ const NAV_ITEMS: { id: ScreenId; label: string }[] = [
 ];
 
 export function TopBar({
+  currentUser,
+  onLogout,
   environments,
   activeEnvironmentId,
   onSelectEnvironment,
@@ -31,6 +35,13 @@ export function TopBar({
   onSelectScreen,
   backendHealthy,
 }: TopBarProps) {
+  const roleLabel =
+    currentUser.role === "admin"
+      ? "ADMIN"
+      : currentUser.role === "analyst"
+        ? "ANALYST"
+        : "DECISION MAKER";
+
   return (
     <header className="lde-topbar">
       <div className="lde-brand">
@@ -68,7 +79,9 @@ export function TopBar({
       </nav>
 
       <div className="lde-topbar-meta">
-        <span className="lde-sim-pill">HYPOTHETICAL TWIN · SYNTHETIC</span>
+        <span className="lde-sim-pill" title={currentUser.email}>
+          {roleLabel}
+        </span>
         <span className="lde-health-badge" title="FastAPI backend status">
           <span
             className={`status-dot ${
@@ -79,12 +92,16 @@ export function TopBar({
                   : "status-normal"
             }`}
           />
-          {backendHealthy === true
-            ? "ENGINE ONLINE"
-            : backendHealthy === false
-              ? "API OFFLINE"
-              : "CONNECTING..."}
+          {backendHealthy === true ? "ONLINE" : "OFFLINE"}
         </span>
+        <button
+          type="button"
+          className="lde-btn-ghost"
+          style={{ padding: "4px 8px", fontSize: "10.5px" }}
+          onClick={onLogout}
+        >
+          Sign Out
+        </button>
       </div>
     </header>
   );

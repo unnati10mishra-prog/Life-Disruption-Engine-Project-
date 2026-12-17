@@ -1,4 +1,5 @@
 import type {
+  AuthUser,
   BuildingArchetype,
   DependencyLink,
   DependencyType,
@@ -15,7 +16,22 @@ import type {
   RecoveryTimelinePoint,
   SimulationHistorySummary,
   SimulationResult,
+  UserRole,
 } from "../types/lde";
+
+const TOKEN_STORAGE_KEY = "lde_auth_token";
+
+export function getAuthToken(): string | null {
+  return window.localStorage.getItem(TOKEN_STORAGE_KEY);
+}
+
+export function setAuthToken(token: string): void {
+  window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
+}
+
+export function clearAuthToken(): void {
+  window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+}
 
 interface ApiEnvironment {
   id: string;
@@ -55,8 +71,17 @@ interface ApiDependency {
 }
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const token = getAuthToken();
+  const authHeader: Record<string, string> = token
+    ? { Authorization: `Bearer ${token}` }
+    : {};
+
   const res = await fetch(url, {
-    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
+    headers: {
+      "Content-Type": "application/json",
+      ...authHeader,
+      ...(init?.headers ?? {}),
+    },
     ...init,
   });
 
@@ -658,4 +683,84 @@ export async function getSavedSimulation(
 
 export async function deleteSavedSimulation(simId: string): Promise<void> {
   await requestJson<void>(`/api/simulations/${simId}`, { method: "DELETE" });
+}
+
+// --- Authentication & Role Management (v2.0 Phase C) ---
+
+interface ApiUser {
+  id: string;
+  email: string;
+  full_name: string;
+  role: UserRole;
+  is_active: boolean;
+  created_at: string;
+}
+
+interface ApiAuthResponse {
+  access_token: string;
+  token_type: string;
+  user: ApiUser;
+}
+
+function mapUser(u: ApiUser): AuthUser {
+  return {
+    id: u.id,
+    email: u.email,
+    fullName: u.full_name,
+    role: u.role,
+    isActive: u.is_active,
+    createdAt: u.created_at,
+  };
+}
+
+export async function loginUser(
+  email: string,
+  password: string
+): Promise<AuthUser> {
+  const res = await requestJson<ApiAuthResponse>("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email, password }),
+  });
+  setAuthToken(res.access_token);
+  return mapUser(res.user);
+}
+
+export async function registerUser(input: {
+  email: string;
+  fullName: string;
+  password: string;
+  role: "analyst" | "decision_maker";
+}): Promise<AuthUser> {
+  const res = await requestJson<ApiAuthResponse>("/api/auth/register", {
+    method: "POST",
+    body: JSON.stringify({
+      email: input.email,
+      full_name: input.fullName,
+      password: input.password,
+      role: input.role,
+    }),
+  });
+  setAuthToken(res.access_token);
+  return mapUser(res.user);
+}
+
+export async function getCurrentUser(): Promise<AuthUser> {
+  const user = await requestJson<ApiUser>("/api/auth/me");
+  return mapUser(user);
+}
+
+export async function listUsers(): Promise<AuthUser[]> {
+  const rows = await requestJson<ApiUser[]>("/api/users");
+  return rows.map(mapUser);
+}
+
+export async function updateUserRole(
+  userId: string,
+  role: UserRole
+): Promise<AuthUser> {
+  const row = await requestJson<ApiUser>(`/api/users/${userId}/role`, {
+    method: "PATCH",
+    body: JSON.stringify({ role }),
+  });
+  return mapUser(row);
 }

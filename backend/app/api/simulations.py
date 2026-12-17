@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.api.common import get_environment_or_404
 from app.core.database import get_db
+from app.core.security import get_current_user, require_roles
 from app.models.infrastructure import Dependency, InfrastructureComponent
 from app.models.simulation import SimulationRecord
 from app.schemas.simulation import (
@@ -32,8 +33,9 @@ def simulate_environment_disruption(
     env_id: str,
     payload: SimulationRunRequest,
     db: Session = Depends(get_db),
+    _operator=Depends(require_roles("admin", "analyst")),
 ) -> dict:
-    """Run a transparent hypothetical disruption simulation and optionally save history."""
+    """Run a transparent hypothetical disruption simulation (Admin or Analyst)."""
     get_environment_or_404(db, env_id)
 
     db_components = (
@@ -167,6 +169,7 @@ def simulate_environment_disruption(
 def list_environment_simulations(
     env_id: str,
     db: Session = Depends(get_db),
+    _user=Depends(get_current_user),
 ) -> list[SimulationHistorySummary]:
     """List saved simulation runs for an environment, newest first (FR-09)."""
     get_environment_or_404(db, env_id)
@@ -206,6 +209,7 @@ def list_environment_simulations(
 def get_saved_simulation(
     sim_id: str,
     db: Session = Depends(get_db),
+    _user=Depends(get_current_user),
 ) -> dict:
     """Reopen a previously saved simulation snapshot (FR-09)."""
     rec = db.get(SimulationRecord, sim_id)
@@ -225,8 +229,9 @@ def get_saved_simulation(
 def delete_saved_simulation(
     sim_id: str,
     db: Session = Depends(get_db),
+    _operator=Depends(require_roles("admin", "analyst")),
 ) -> Response:
-    """Delete a saved simulation history record."""
+    """Delete a saved simulation history record (Admin or Analyst)."""
     rec = db.get(SimulationRecord, sim_id)
     if rec is None:
         raise HTTPException(

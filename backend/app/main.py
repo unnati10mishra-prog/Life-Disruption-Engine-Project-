@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import components, dependencies, environments, simulations
+from app.api import auth, components, dependencies, environments, simulations
 from app.core.config import settings
 from app.core.database import (
     SessionLocal,
@@ -14,15 +14,17 @@ from app.core.database import (
 )
 from app.models.infrastructure import Environment
 from app.seeds.presets import seed_all_presets
+from app.seeds.user_seed import seed_demo_users
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    """Initialize DB schema and seed clearly labelled synthetic environments if empty."""
+    """Initialize DB schema and seed clearly labelled synthetic data & demo users if empty."""
     init_db()
     with SessionLocal() as db:
         if db.query(Environment).count() == 0:
             seed_all_presets(db)
+        seed_demo_users(db)
     yield
 
 
@@ -44,6 +46,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(auth.router, prefix="/api")
 app.include_router(environments.router, prefix="/api")
 app.include_router(components.router, prefix="/api")
 app.include_router(dependencies.router, prefix="/api")

@@ -219,6 +219,17 @@ export interface SimulationResult {
   methodologyNotes: string[];
 }
 
+export type UserRole = "admin" | "analyst" | "decision_maker";
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  fullName: string;
+  role: UserRole;
+  isActive: boolean;
+  createdAt: string;
+}
+
 export interface SimulationHistorySummary {
   id: string;
   environmentId: string;
