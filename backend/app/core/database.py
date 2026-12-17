@@ -60,6 +60,22 @@ def init_db() -> None:
                     )
                 )
 
+            user_cols = {
+                row[1]
+                for row in conn.execute(text("PRAGMA table_info(users)")).fetchall()
+            }
+            if user_cols and "mfa_enabled" not in user_cols:
+                conn.execute(
+                    text(
+                        "ALTER TABLE users "
+                        "ADD COLUMN mfa_enabled BOOLEAN NOT NULL DEFAULT 0"
+                    )
+                )
+            if user_cols and "mfa_secret" not in user_cols:
+                conn.execute(
+                    text("ALTER TABLE users ADD COLUMN mfa_secret VARCHAR(64)")
+                )
+
 
 def check_database_connection() -> bool:
     """Verify the configured database responds to a simple query."""

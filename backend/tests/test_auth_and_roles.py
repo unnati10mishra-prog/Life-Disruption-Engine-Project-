@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.core.database import Base, get_db
+from app.core.mfa import compute_totp_code
 from app.main import app
 from app.seeds.presets import seed_university_campus
 from app.seeds.user_seed import seed_demo_users
@@ -173,3 +174,94 @@ def test_role_permissions_enforced_across_admin_analyst_and_decision_maker(
     )
     assert promoted.status_code == 200
     assert promoted.json()["role"] == "analyst"
+
+
+def test_registration_enforces_password_complexity(auth_client: TestClient) -> None:
+    """Reject weak passwords lacking 8+ chars or digits during registration."""
+    weak = auth_client.post(
+        "/api/auth/register",
+        json={
+            "email": "weak@lde.local",
+            "full_name": "Weak User",
+            "password": "onlyletters",
+            "role": "analyst",
+        },
+    )
+    assert weak.status_code == 422
+
+
+def test_totp_mfa_setup_enable_2step_login_and_disable(auth_client: TestClient) -> None:
+    """Verify full TOTP MFA lifecycle: setup QR, enable, 2-step login challenge, and disable."""
+    token = _login(auth_client, "analyst@lde.local", "Analyst@123")
+    hdr = {"Authorization": f"Bearer {token}"}
+
+    # 1. Start MFA setup
+    setup_res = auth_client.post("/api/auth/mfa/setup", headers=hdr)
+    assert setup_res.status_code == 200
+    setup_data = setup_res.json()
+    secret = setup_data["secret"]
+    assert setup_data["otpauth_uri"].startswith("otpauth://totp/")
+    assert setup_data["qr_svg_data_uri"].startswith("data:image/svg+xml;base64,")
+
+    # 2. Reject invalid 6-digit code
+    bad_enable = auth_client.post(
+        "/api/auth/mfa/enable",
+        headers=hdr,
+        json={"code": "000000"},
+    )
+    assert bad_enable.status_code == 400
+
+    # 3. Enable with valid TOTP code
+    valid_code = compute_totp_code(secret)
+    ok_enable = auth_client.post(
+        "/api/auth/mfa/enable",
+        headers=hdr,
+        json={"code": valid_code},
+    )
+    assert ok_enable.status_code == 200
+    assert ok_enable.json()["mfa_enabled"] is True
+
+    # 4. Subsequent login returns MFA challenge instead of full access token
+    step1 = auth_client.post(
+        "/api/auth/login",
+        json={"email": "analyst@lde.local", "password": "Analyst@123"},
+    )
+    assert step1.status_code == 200
+    step1_data = step1.json()
+    assert step1_data["mfa_required"] is True
+    assert step1_data["access_token"] is None
+    challenge_token = step1_data["mfa_challenge_token"]
+
+    # Challenge token must NOT bypass protected API endpoints
+    assert (
+        auth_client.get(
+            "/api/environments",
+            headers={"Authorization": f"Bearer {challenge_token}"},
+        ).status_code
+        == 401
+    )
+
+    # 5. Complete step-2 MFA verification to obtain real access token
+    step2 = auth_client.post(
+        "/api/auth/mfa/verify",
+        json={"mfa_challenge_token": challenge_token, "code": compute_totp_code(secret)},
+    )
+    assert step2.status_code == 200
+    final_token = step2.json()["access_token"]
+    assert final_token is not None
+    assert (
+        auth_client.get(
+            "/api/environments",
+            headers={"Authorization": f"Bearer {final_token}"},
+        ).status_code
+        == 200
+    )
+
+    # 6. Disable MFA after confirming password
+    dis = auth_client.post(
+        "/api/auth/mfa/disable",
+        headers={"Authorization": f"Bearer {final_token}"},
+        json={"password": "Analyst@123"},
+    )
+    assert dis.status_code == 200
+    assert dis.json()["mfa_enabled"] is False

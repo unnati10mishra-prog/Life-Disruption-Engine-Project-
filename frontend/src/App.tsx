@@ -30,6 +30,7 @@ import { ImpactPage } from "./pages/ImpactPage";
 import { ComparisonPage } from "./pages/ComparisonPage";
 import { HistoryPage } from "./pages/HistoryPage";
 import { LoginPage } from "./pages/LoginPage";
+import { MfaSecurityModal } from "./components/modals/MfaSecurityModal";
 import {
   CampusScene3D,
   type CameraPreset,
@@ -39,6 +40,7 @@ import { CompassBadge } from "./components/icons/ArchIcons";
 export default function App() {
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [authChecked, setAuthChecked] = useState<boolean>(false);
+  const [showMfaModal, setShowMfaModal] = useState<boolean>(false);
 
   const [activeScreen, setActiveScreen] = useState<ScreenId>("workspace");
   const [environments, setEnvironments] = useState<EnvironmentSummary[]>([]);
@@ -497,6 +499,7 @@ export default function App() {
       <TopBar
         currentUser={currentUser}
         onLogout={handleLogout}
+        onOpenMfaModal={() => setShowMfaModal(true)}
         environments={environments}
         activeEnvironmentId={activeEnvId}
         onSelectEnvironment={setActiveEnvId}
@@ -809,6 +812,14 @@ export default function App() {
           history={history}
           onReopenSimulation={handleReopenSimulation}
           onDeleteSimulation={handleDeleteSimulation}
+        />
+      )}
+
+      {showMfaModal && (
+        <MfaSecurityModal
+          currentUser={currentUser}
+          onUserUpdated={setCurrentUser}
+          onClose={() => setShowMfaModal(false)}
         />
       )}
     </div>

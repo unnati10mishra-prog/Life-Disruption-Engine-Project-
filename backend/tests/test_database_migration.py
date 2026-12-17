@@ -56,6 +56,8 @@ def test_alembic_initial_migration_creates_expected_tables(tmp_path: Path) -> No
     }.issubset(tables)
     comp_cols = {col["name"] for col in insp.get_columns("infrastructure_components")}
     assert "recovery_hours_base" in comp_cols
+    user_cols = {col["name"] for col in insp.get_columns("users")}
+    assert {"mfa_enabled", "mfa_secret"}.issubset(user_cols)
     engine.dispose()
 
 

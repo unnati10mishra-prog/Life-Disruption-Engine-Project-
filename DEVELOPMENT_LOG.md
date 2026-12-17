@@ -194,6 +194,19 @@ This log records architectural decisions, implementation phases, verification ch
 - **Verification (after all final edits)**:
   - `pytest -v` in `backend/`: `21 passed` (`7.93s`), including Alembic full `0001 -> 0003` migration verification (`users`, `environments`, `infrastructure_components.recovery_hours_base`, `dependencies`, `simulations`) and comma-separated `CORS_ORIGINS` parsing.
   - `npm.cmd --prefix frontend run build`: `tsc -b && vite build` succeeded (`674 modules transformed`, `16.17s`).
+- **Git**: Committed as `e2f5643` and pushed to `origin/main`.
+
+---
+
+## 2026-12-17 — Auth Upgrade: Live Password Strength & TOTP MFA (Implemented & Verified)
+- Installed `qrcode>=8.0,<9.0` and implemented RFC 6238 TOTP + SVG QR code generation (`backend/app/core/mfa.py`).
+- Added `mfa_enabled` and `mfa_secret` on `User` (`backend/app/models/user.py`), Alembic migration `0004_v2_mfa.py`, and safe SQLite column upgrade in `init_db()`.
+- Enforced password complexity (`>= 8` chars + letters + digits) on registration (`backend/app/schemas/auth.py`), token scope separation (`access` vs `mfa_pending` in `security.py`), and `/auth/mfa/setup`, `/enable`, `/verify`, `/disable` endpoints (`backend/app/api/auth.py`).
+- Added live 4-segment Password Strength meter + 5-criteria checklist (`utils/passwordStrength.ts`, `LoginPage.tsx`), Show/Hide toggle, 2-step MFA code screen on login, and `MfaSecurityModal.tsx` accessible from `TopBar.tsx` (`MFA: ON/OFF`).
+- **Verification**:
+  - `pytest -v` in `backend/`: `23 passed` (`13.70s`), including `test_registration_enforces_password_complexity`, `test_totp_mfa_setup_enable_2step_login_and_disable`, and `0004_v2_mfa` migration check.
+  - `npm.cmd --prefix frontend run build`: `tsc -b && vite build` succeeded (`676 modules transformed`, `17.52s`).
+
 
 
 

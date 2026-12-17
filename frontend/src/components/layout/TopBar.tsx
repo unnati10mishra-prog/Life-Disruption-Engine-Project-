@@ -4,6 +4,7 @@ import { BrandEmblem } from "../icons/ArchIcons";
 interface TopBarProps {
   currentUser: AuthUser;
   onLogout: () => void;
+  onOpenMfaModal: () => void;
   environments: EnvironmentSummary[];
   activeEnvironmentId: string | null;
   onSelectEnvironment: (envId: string) => void;
@@ -28,6 +29,7 @@ const NAV_ITEMS: { id: ScreenId; label: string }[] = [
 export function TopBar({
   currentUser,
   onLogout,
+  onOpenMfaModal,
   environments,
   activeEnvironmentId,
   onSelectEnvironment,
@@ -82,6 +84,25 @@ export function TopBar({
         <span className="lde-sim-pill" title={currentUser.email}>
           {roleLabel}
         </span>
+        <button
+          type="button"
+          className="lde-btn-ghost"
+          style={{
+            padding: "4px 8px",
+            fontSize: "10.5px",
+            fontFamily: "var(--font-mono)",
+            borderColor: currentUser.mfaEnabled
+              ? "var(--status-recovered)"
+              : "var(--border-subtle)",
+            color: currentUser.mfaEnabled
+              ? "var(--status-recovered)"
+              : "var(--text-warm-grey)",
+          }}
+          onClick={onOpenMfaModal}
+          title="Configure Two-Factor Authentication (TOTP MFA)"
+        >
+          MFA: {currentUser.mfaEnabled ? "ON" : "OFF"}
+        </button>
         <span className="lde-health-badge" title="FastAPI backend status">
           <span
             className={`status-dot ${

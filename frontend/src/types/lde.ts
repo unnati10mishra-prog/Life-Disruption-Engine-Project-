@@ -226,8 +226,19 @@ export interface AuthUser {
   email: string;
   fullName: string;
   role: UserRole;
+  mfaEnabled: boolean;
   isActive: boolean;
   createdAt: string;
+}
+
+export type LoginOutcome =
+  | { kind: "authenticated"; user: AuthUser }
+  | { kind: "mfa_required"; challengeToken: string; user: AuthUser };
+
+export interface MfaSetupPayload {
+  secret: string;
+  otpauthUri: string;
+  qrSvgDataUri: string;
 }
 
 export interface SimulationHistorySummary {

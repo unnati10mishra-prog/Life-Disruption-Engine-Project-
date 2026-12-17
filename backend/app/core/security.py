@@ -50,23 +50,64 @@ def verify_password(password: str, stored_hash: str) -> bool:
 
 
 def create_access_token(user: User) -> str:
-    """Create a signed JWT token containing user ID and role."""
+    """Create a signed JWT access token containing user ID, role, and access scope."""
     now = datetime.now(timezone.utc)
     payload = {
         "sub": user.id,
         "email": user.email,
         "role": user.role,
+        "scope": "access",
         "iat": now,
         "exp": now + timedelta(minutes=settings.jwt_expire_minutes),
     }
     return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
 
 
+def create_mfa_challenge_token(user: User) -> str:
+    """Create a short-lived (5 minute) pending MFA challenge token."""
+    now = datetime.now(timezone.utc)
+    payload = {
+        "sub": user.id,
+        "scope": "mfa_pending",
+        "iat": now,
+        "exp": now + timedelta(minutes=5),
+    }
+    return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+
+
+def decode_mfa_challenge_token(token: str, db: Session) -> User:
+    """Validate an MFA challenge token and return the associated active user."""
+    try:
+        payload = jwt.decode(
+            token,
+            settings.jwt_secret,
+            algorithms=[settings.jwt_algorithm],
+        )
+        if payload.get("scope") != "mfa_pending":
+            raise ValueError("Invalid token scope")
+        user_id = payload.get("sub")
+        if not isinstance(user_id, str):
+            raise ValueError("Missing subject")
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="MFA verification session expired. Please sign in again.",
+        ) from exc
+
+    user = db.get(User, user_id)
+    if user is None or not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User account not found or inactive.",
+        )
+    return user
+
+
 def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ) -> User:
-    """Validate Bearer JWT token and load the active User record."""
+    """Validate Bearer JWT access token and load the active User record."""
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -79,6 +120,8 @@ def get_current_user(
             settings.jwt_secret,
             algorithms=[settings.jwt_algorithm],
         )
+        if payload.get("scope", "access") != "access":
+            raise ValueError("MFA verification required before accessing API")
         user_id = payload.get("sub")
         if not isinstance(user_id, str):
             raise ValueError("Missing subject")

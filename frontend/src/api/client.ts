@@ -12,6 +12,8 @@ import type {
   InterventionCategory,
   InterventionConfig,
   Location3D,
+  LoginOutcome,
+  MfaSetupPayload,
   OperationalStatus,
   RecoveryTimelinePoint,
   SimulationHistorySummary,
@@ -697,12 +699,15 @@ interface ApiUser {
   email: string;
   full_name: string;
   role: UserRole;
+  mfa_enabled?: boolean;
   is_active: boolean;
   created_at: string;
 }
 
 interface ApiAuthResponse {
-  access_token: string;
+  access_token?: string | null;
+  mfa_required?: boolean;
+  mfa_challenge_token?: string | null;
   token_type: string;
   user: ApiUser;
 }
@@ -713,6 +718,7 @@ function mapUser(u: ApiUser): AuthUser {
     email: u.email,
     fullName: u.full_name,
     role: u.role,
+    mfaEnabled: Boolean(u.mfa_enabled),
     isActive: u.is_active,
     createdAt: u.created_at,
   };
@@ -721,13 +727,68 @@ function mapUser(u: ApiUser): AuthUser {
 export async function loginUser(
   email: string,
   password: string
-): Promise<AuthUser> {
+): Promise<LoginOutcome> {
   const res = await requestJson<ApiAuthResponse>("/api/auth/login", {
     method: "POST",
     body: JSON.stringify({ email, password }),
   });
+  const user = mapUser(res.user);
+  if (res.mfa_required && res.mfa_challenge_token) {
+    return {
+      kind: "mfa_required",
+      challengeToken: res.mfa_challenge_token,
+      user,
+    };
+  }
+  if (!res.access_token) {
+    throw new Error("Server did not issue an access token.");
+  }
+  setAuthToken(res.access_token);
+  return { kind: "authenticated", user };
+}
+
+export async function verifyMfaLogin(
+  challengeToken: string,
+  code: string
+): Promise<AuthUser> {
+  const res = await requestJson<ApiAuthResponse>("/api/auth/mfa/verify", {
+    method: "POST",
+    body: JSON.stringify({ mfa_challenge_token: challengeToken, code }),
+  });
+  if (!res.access_token) {
+    throw new Error("MFA verification did not issue an access token.");
+  }
   setAuthToken(res.access_token);
   return mapUser(res.user);
+}
+
+export async function setupMfa(): Promise<MfaSetupPayload> {
+  const res = await requestJson<{
+    secret: string;
+    otpauth_uri: string;
+    qr_svg_data_uri: string;
+  }>("/api/auth/mfa/setup", { method: "POST" });
+  return {
+    secret: res.secret,
+    otpauthUri: res.otpauth_uri,
+    qrSvgDataUri: res.qr_svg_data_uri,
+  };
+}
+
+export async function enableMfa(code: string): Promise<AuthUser> {
+  const user = await requestJson<ApiUser>("/api/auth/mfa/enable", {
+    method: "POST",
+    body: JSON.stringify({ code }),
+  });
+  return mapUser(user);
+}
+
+export async function disableMfa(password: string): Promise<AuthUser> {
+  const user = await requestJson<ApiUser>("/api/auth/mfa/disable", {
+    method: "POST",
+    body: JSON.stringify({ password }),
+  });
+  return mapUser(user);
 }
 
 export async function registerUser(input: {
@@ -745,6 +806,9 @@ export async function registerUser(input: {
       role: input.role,
     }),
   });
+  if (!res.access_token) {
+    throw new Error("Registration did not return an access token.");
+  }
   setAuthToken(res.access_token);
   return mapUser(res.user);
 }
