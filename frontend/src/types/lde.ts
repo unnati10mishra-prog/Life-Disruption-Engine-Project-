@@ -74,6 +74,7 @@ export interface InfrastructureComponent {
   criticality: 1 | 2 | 3 | 4 | 5;
   capacityLabel: string;
   backupCapacity: number; // 0.0 to 1.0
+  recoveryHoursBase: number;
   location: Location3D;
 }
 
@@ -150,6 +151,13 @@ export interface SimulationStep {
   states: NodeStepState[];
 }
 
+export interface RecoveryTimelinePoint {
+  hour: number;
+  recoveredCount: number;
+  affectedRemainingCount: number;
+  operationalScore: number;
+}
+
 export interface NodeImpactTrace {
   componentId: string;
   code: string;
@@ -168,6 +176,7 @@ export interface NodeImpactTrace {
   effectiveBackupCapacity: number;
   netStress: number;
   weightedImpactContribution: number;
+  estimatedRecoveryHours: number;
   mitigatedByIntervention: boolean;
   contributingSources: string[];
   explanation: string;
@@ -185,6 +194,7 @@ export interface ImpactSummary {
   maxPossibleWeight: number;
   overallImpactScore: number;
   severityBand: string;
+  estimatedFullRecoveryHours: number;
   formulaSummary: string;
 }
 
@@ -198,10 +208,12 @@ export interface SimulationResult {
   scenarioName: string;
   environmentId: string;
   disruption: DisruptionConfig;
+  disruptions: DisruptionConfig[];
   interventions: InterventionConfig[];
   steps: SimulationStep[];
   nodeTraces: NodeImpactTrace[];
   impactSummary: ImpactSummary;
+  recoveryTimeline: RecoveryTimelinePoint[];
   methodologyNotes: string[];
 }
 

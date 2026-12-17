@@ -31,6 +31,7 @@ export const SYNTHETIC_COMPONENTS: InfrastructureComponent[] = [
     criticality: 5,
     capacityLabel: "18 MVA",
     backupCapacity: 0.1,
+    recoveryHoursBase: 8.0,
     location: {
       x: -18,
       y: 0,
@@ -54,6 +55,7 @@ export const SYNTHETIC_COMPONENTS: InfrastructureComponent[] = [
     criticality: 5,
     capacityLabel: "1.2 ML",
     backupCapacity: 0.25,
+    recoveryHoursBase: 6.0,
     location: {
       x: -17,
       y: 0,
@@ -77,6 +79,7 @@ export const SYNTHETIC_COMPONENTS: InfrastructureComponent[] = [
     criticality: 4,
     capacityLabel: "40 Gbps",
     backupCapacity: 0.3,
+    recoveryHoursBase: 3.5,
     location: {
       x: -4,
       y: 0,
@@ -100,6 +103,7 @@ export const SYNTHETIC_COMPONENTS: InfrastructureComponent[] = [
     criticality: 3,
     capacityLabel: "2,400 seats",
     backupCapacity: 0.05,
+    recoveryHoursBase: 5.0,
     location: {
       x: 2,
       y: 0,
@@ -123,6 +127,7 @@ export const SYNTHETIC_COMPONENTS: InfrastructureComponent[] = [
     criticality: 3,
     capacityLabel: "1,100 seats",
     backupCapacity: 0.1,
+    recoveryHoursBase: 4.5,
     location: {
       x: 15,
       y: 0,
@@ -146,6 +151,7 @@ export const SYNTHETIC_COMPONENTS: InfrastructureComponent[] = [
     criticality: 5,
     capacityLabel: "45 beds",
     backupCapacity: 0.55,
+    recoveryHoursBase: 4.0,
     location: {
       x: 14,
       y: 0,
@@ -169,6 +175,7 @@ export const SYNTHETIC_COMPONENTS: InfrastructureComponent[] = [
     criticality: 4,
     capacityLabel: "650 beds",
     backupCapacity: 0.05,
+    recoveryHoursBase: 4.5,
     location: {
       x: -5,
       y: 0,
@@ -192,6 +199,7 @@ export const SYNTHETIC_COMPONENTS: InfrastructureComponent[] = [
     criticality: 4,
     capacityLabel: "550 beds",
     backupCapacity: 0.05,
+    recoveryHoursBase: 4.5,
     location: {
       x: 6,
       y: 0,
@@ -215,6 +223,7 @@ export const SYNTHETIC_COMPONENTS: InfrastructureComponent[] = [
     criticality: 2,
     capacityLabel: "14 bays",
     backupCapacity: 0.15,
+    recoveryHoursBase: 3.0,
     location: {
       x: -18,
       y: 0,
@@ -238,6 +247,7 @@ export const SYNTHETIC_COMPONENTS: InfrastructureComponent[] = [
     criticality: 5,
     capacityLabel: "24/7 dispatch",
     backupCapacity: 0.65,
+    recoveryHoursBase: 2.5,
     location: {
       x: 17,
       y: 0,

@@ -80,6 +80,7 @@ class InfrastructureComponent(Base):
     criticality: Mapped[int] = mapped_column(Integer, default=3, nullable=False)
     capacity_label: Mapped[str] = mapped_column(String(80), default="", nullable=False)
     backup_capacity: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    recovery_hours_base: Mapped[float] = mapped_column(Float, default=4.0, nullable=False)
     location_data: Mapped[dict] = mapped_column(JSON, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, nullable=False
@@ -90,6 +91,7 @@ class InfrastructureComponent(Base):
     __table_args__ = (
         CheckConstraint("criticality >= 1 AND criticality <= 5", name="ck_criticality_range"),
         CheckConstraint("backup_capacity >= 0.0 AND backup_capacity <= 1.0", name="ck_backup_range"),
+        CheckConstraint("recovery_hours_base >= 0.25", name="ck_recovery_hours_positive"),
     )
 
 

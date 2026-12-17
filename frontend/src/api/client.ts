@@ -12,6 +12,7 @@ import type {
   InterventionConfig,
   Location3D,
   OperationalStatus,
+  RecoveryTimelinePoint,
   SimulationHistorySummary,
   SimulationResult,
 } from "../types/lde";
@@ -39,6 +40,7 @@ interface ApiComponent {
   criticality: 1 | 2 | 3 | 4 | 5;
   capacity_label: string;
   backup_capacity: number;
+  recovery_hours_base?: number;
   location_data: Location3D;
 }
 
@@ -103,6 +105,7 @@ function mapComponent(row: ApiComponent): InfrastructureComponent {
     criticality: row.criticality,
     capacityLabel: row.capacity_label,
     backupCapacity: row.backup_capacity,
+    recoveryHoursBase: row.recovery_hours_base ?? 4.0,
     location: {
       x: row.location_data?.x ?? 0,
       y: row.location_data?.y ?? 0,
@@ -222,6 +225,7 @@ export async function createComponent(
     criticality: number;
     capacityLabel: string;
     backupCapacity: number;
+    recoveryHoursBase?: number;
     location: Location3D;
   }
 ): Promise<InfrastructureComponent> {
@@ -237,6 +241,7 @@ export async function createComponent(
         criticality: input.criticality,
         capacity_label: input.capacityLabel,
         backup_capacity: input.backupCapacity,
+        recovery_hours_base: input.recoveryHoursBase ?? 4.0,
         location_data: input.location,
       }),
     }
@@ -255,6 +260,7 @@ export async function updateComponent(
     criticality?: number;
     capacityLabel?: string;
     backupCapacity?: number;
+    recoveryHoursBase?: number;
     location?: Location3D;
   }
 ): Promise<InfrastructureComponent> {
@@ -270,6 +276,7 @@ export async function updateComponent(
         criticality: input.criticality,
         capacity_label: input.capacityLabel,
         backup_capacity: input.backupCapacity,
+        recovery_hours_base: input.recoveryHoursBase,
         location_data: input.location,
       }),
     }
@@ -353,6 +360,16 @@ export async function deleteDependency(
   });
 }
 
+interface ApiDisruptionPayload {
+  name: string;
+  target_component_id: string;
+  disruption_type: DisruptionCategory;
+  severity: number;
+  start_step: number;
+  duration_hours: number | null;
+  description: string;
+}
+
 interface ApiSimulationResult {
   simulation_id?: string | null;
   created_at?: string | null;
@@ -362,15 +379,8 @@ interface ApiSimulationResult {
   disclaimer: string;
   scenario_name: string;
   environment_id: string;
-  disruption: {
-    name: string;
-    target_component_id: string;
-    disruption_type: DisruptionCategory;
-    severity: number;
-    start_step: number;
-    duration_hours: number | null;
-    description: string;
-  };
+  disruption: ApiDisruptionPayload;
+  disruptions?: ApiDisruptionPayload[];
   interventions: {
     id: string;
     name: string;
@@ -412,6 +422,7 @@ interface ApiSimulationResult {
     effective_backup_capacity: number;
     net_stress: number;
     weighted_impact_contribution: number;
+    estimated_recovery_hours?: number;
     mitigated_by_intervention: boolean;
     contributing_sources: string[];
     explanation: string;
@@ -428,12 +439,46 @@ interface ApiSimulationResult {
     max_possible_weight: number;
     overall_impact_score: number;
     severity_band: string;
+    estimated_full_recovery_hours?: number;
     formula_summary: string;
   };
+  recovery_timeline?: {
+    hour: number;
+    recovered_count: number;
+    affected_remaining_count: number;
+    operational_score: number;
+  }[];
   methodology_notes: string[];
 }
 
+function mapDisruption(d: ApiDisruptionPayload): DisruptionConfig {
+  return {
+    name: d.name,
+    targetComponentId: d.target_component_id,
+    disruptionType: d.disruption_type,
+    severity: d.severity,
+    startStep: d.start_step,
+    durationHours: d.duration_hours,
+    description: d.description,
+  };
+}
+
 export function mapSimulationResult(raw: ApiSimulationResult): SimulationResult {
+  const mappedPrimary = mapDisruption(raw.disruption);
+  const mappedList =
+    raw.disruptions && raw.disruptions.length > 0
+      ? raw.disruptions.map(mapDisruption)
+      : [mappedPrimary];
+
+  const mappedTimeline: RecoveryTimelinePoint[] = (
+    raw.recovery_timeline ?? []
+  ).map((pt) => ({
+    hour: pt.hour,
+    recoveredCount: pt.recovered_count,
+    affectedRemainingCount: pt.affected_remaining_count,
+    operationalScore: pt.operational_score,
+  }));
+
   return {
     simulationId: raw.simulation_id ?? null,
     createdAt: raw.created_at ?? null,
@@ -443,15 +488,8 @@ export function mapSimulationResult(raw: ApiSimulationResult): SimulationResult 
     disclaimer: raw.disclaimer,
     scenarioName: raw.scenario_name,
     environmentId: raw.environment_id,
-    disruption: {
-      name: raw.disruption.name,
-      targetComponentId: raw.disruption.target_component_id,
-      disruptionType: raw.disruption.disruption_type,
-      severity: raw.disruption.severity,
-      startStep: raw.disruption.start_step,
-      durationHours: raw.disruption.duration_hours,
-      description: raw.disruption.description,
-    },
+    disruption: mappedPrimary,
+    disruptions: mappedList,
     interventions: raw.interventions.map((iv) => ({
       id: iv.id,
       name: iv.name,
@@ -493,6 +531,7 @@ export function mapSimulationResult(raw: ApiSimulationResult): SimulationResult 
       effectiveBackupCapacity: t.effective_backup_capacity,
       netStress: t.net_stress,
       weightedImpactContribution: t.weighted_impact_contribution,
+      estimatedRecoveryHours: t.estimated_recovery_hours ?? 0,
       mitigatedByIntervention: t.mitigated_by_intervention,
       contributingSources: t.contributing_sources,
       explanation: t.explanation,
@@ -509,8 +548,11 @@ export function mapSimulationResult(raw: ApiSimulationResult): SimulationResult 
       maxPossibleWeight: raw.impact_summary.max_possible_weight,
       overallImpactScore: raw.impact_summary.overall_impact_score,
       severityBand: raw.impact_summary.severity_band,
+      estimatedFullRecoveryHours:
+        raw.impact_summary.estimated_full_recovery_hours ?? 0,
       formulaSummary: raw.impact_summary.formula_summary,
     },
+    recoveryTimeline: mappedTimeline,
     methodologyNotes: raw.methodology_notes,
   };
 }
@@ -519,27 +561,37 @@ export async function runSimulation(
   envId: string,
   input: {
     scenarioName: string;
-    disruption: DisruptionConfig;
+    disruption?: DisruptionConfig;
+    disruptions?: DisruptionConfig[];
     interventions?: InterventionConfig[];
     save?: boolean;
     baselineSimulationId?: string | null;
   }
 ): Promise<SimulationResult> {
+  const disruptionList =
+    input.disruptions && input.disruptions.length > 0
+      ? input.disruptions
+      : input.disruption
+        ? [input.disruption]
+        : [];
+
+  const serializeDisruption = (d: DisruptionConfig) => ({
+    name: d.name,
+    target_component_id: d.targetComponentId,
+    disruption_type: d.disruptionType,
+    severity: d.severity,
+    start_step: d.startStep ?? 0,
+    duration_hours: d.durationHours ?? null,
+    description: d.description ?? "",
+  });
+
   const raw = await requestJson<ApiSimulationResult>(
     `/api/environments/${envId}/simulate`,
     {
       method: "POST",
       body: JSON.stringify({
         scenario_name: input.scenarioName,
-        disruption: {
-          name: input.disruption.name,
-          target_component_id: input.disruption.targetComponentId,
-          disruption_type: input.disruption.disruptionType,
-          severity: input.disruption.severity,
-          start_step: input.disruption.startStep ?? 0,
-          duration_hours: input.disruption.durationHours ?? null,
-          description: input.disruption.description ?? "",
-        },
+        disruptions: disruptionList.map(serializeDisruption),
         interventions: (input.interventions ?? []).map((iv) => ({
           id: iv.id,
           name: iv.name,

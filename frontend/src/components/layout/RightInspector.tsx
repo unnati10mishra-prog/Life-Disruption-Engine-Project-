@@ -190,6 +190,9 @@ export function RightInspector({
           <span className="lde-kv-label">Capacity</span>
           <span className="lde-kv-value">{component.capacityLabel || "—"}</span>
 
+          <span className="lde-kv-label">Base Recovery</span>
+          <span className="lde-kv-value">{component.recoveryHoursBase} hrs</span>
+
           <span className="lde-kv-label">3D Footprint</span>
           <span className="lde-kv-value">
             ({component.location.x}, {component.location.z}) · H {component.location.height}m
@@ -240,7 +243,8 @@ export function RightInspector({
                 {simulationTrace.effectScope.toUpperCase()} · HOP{" "}
                 {simulationTrace.hopDistance === null
                   ? "—"
-                  : simulationTrace.hopDistance}
+                  : simulationTrace.hopDistance}{" "}
+                · EST. RECOVERY {simulationTrace.estimatedRecoveryHours.toFixed(1)}h
               </div>
               <div>{simulationTrace.explanation}</div>
               {simulationTrace.contributingSources.length > 0 && (

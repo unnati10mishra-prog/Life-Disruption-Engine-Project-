@@ -11,6 +11,7 @@ class SimComponent:
     category: str
     criticality: int
     backup_capacity: float
+    recovery_hours_base: float = 4.0
 
 
 @dataclass(frozen=True)
@@ -64,6 +65,14 @@ class SimulationStep:
 
 
 @dataclass
+class RecoveryTimelinePoint:
+    hour: float
+    recovered_count: int
+    affected_remaining_count: int
+    operational_score: float
+
+
+@dataclass
 class NodeImpactTrace:
     component_id: str
     code: str
@@ -82,6 +91,7 @@ class NodeImpactTrace:
     effective_backup_capacity: float
     net_stress: float
     weighted_impact_contribution: float
+    estimated_recovery_hours: float
     mitigated_by_intervention: bool
     contributing_sources: list[str]
     explanation: str
@@ -100,6 +110,7 @@ class ImpactSummary:
     max_possible_weight: float
     overall_impact_score: float
     severity_band: str
+    estimated_full_recovery_hours: float
     formula_summary: str
 
 
@@ -109,8 +120,10 @@ class SimulationResult:
     is_hypothetical: bool
     disclaimer: str
     disruption: SimDisruption
+    disruptions: list[SimDisruption]
     interventions: list[SimIntervention]
     steps: list[SimulationStep]
     node_traces: list[NodeImpactTrace]
     impact_summary: ImpactSummary
+    recovery_timeline: list[RecoveryTimelinePoint]
     methodology_notes: list[str] = field(default_factory=list)

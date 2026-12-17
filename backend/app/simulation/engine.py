@@ -1,4 +1,4 @@
-"""Transparent, deterministic NetworkX cascading simulation engine (Phase 4)."""
+"""Transparent, deterministic NetworkX cascading simulation engine (v2.0)."""
 
 import math
 import networkx as nx
@@ -7,6 +7,7 @@ from app.simulation.models import (
     ImpactSummary,
     NodeImpactTrace,
     NodeStepState,
+    RecoveryTimelinePoint,
     SimComponent,
     SimDependency,
     SimDisruption,
@@ -15,11 +16,12 @@ from app.simulation.models import (
     SimulationStep,
 )
 
-RULE_VERSION = "v1.0"
+RULE_VERSION = "v2.0"
 AFFECTED_THRESHOLD = 0.85
 DISRUPTED_THRESHOLD = 0.40
 CONVERGENCE_EPSILON = 0.001
 MAX_PROPAGATION_STEPS = 20
+UPSTREAM_RECOVERY_WAIT_THRESHOLD = 0.50
 
 
 def _clamp(value: float, low: float = 0.0, high: float = 1.0) -> float:
@@ -63,7 +65,6 @@ def build_dependency_graph(
 
     for dep in dependencies:
         if dep.source_id in graph and dep.dependent_id in graph:
-            # Support multiple edge types between two nodes by aggregating or storing list
             if graph.has_edge(dep.source_id, dep.dependent_id):
                 existing = graph[dep.source_id][dep.dependent_id]["links"]
                 existing.append(dep)
@@ -73,25 +74,167 @@ def build_dependency_graph(
     return graph
 
 
+def _compute_multi_source_hops(
+    graph: nx.DiGraph, target_ids: list[str]
+) -> dict[str, int]:
+    """Return shortest directed hop distance from ANY initially disrupted target."""
+    min_hops: dict[str, int] = {}
+    for tid in target_ids:
+        lengths = nx.shortest_path_length(graph, source=tid)
+        for node_id, dist in lengths.items():
+            if node_id not in min_hops or dist < min_hops[node_id]:
+                min_hops[node_id] = dist
+    return min_hops
+
+
+def _estimate_recovery_hours(
+    components: list[SimComponent],
+    graph: nx.DiGraph,
+    levels: dict[str, float],
+    intervention_backup_by_id: dict[str, float],
+) -> dict[str, float]:
+    """
+    Estimate rule-based recovery time (hours) per component.
+
+    - Unaffected nodes (level >= 0.85) require 0.0 hours.
+    - Degraded nodes incur own_repair = recovery_hours_base * loss * speedup_factor.
+    - Downstream nodes also wait for degraded critical upstream suppliers (strength >= 0.50).
+    - Bounded relaxation (max 20 passes) handles cyclic graphs safely.
+    """
+    own_repair: dict[str, float] = {}
+    recovery_hours: dict[str, float] = {}
+
+    for comp in components:
+        loss = 1.0 - levels[comp.id]
+        if levels[comp.id] >= AFFECTED_THRESHOLD:
+            own_repair[comp.id] = 0.0
+            recovery_hours[comp.id] = 0.0
+            continue
+
+        iv_backup = intervention_backup_by_id[comp.id]
+        speedup_factor = max(0.60, 1.0 - iv_backup * 0.40)
+        repair = round(comp.recovery_hours_base * loss * speedup_factor, 2)
+        own_repair[comp.id] = repair
+        recovery_hours[comp.id] = repair
+
+    # Propagate upstream dependency recovery wait cleanly
+    for _ in range(MAX_PROPAGATION_STEPS):
+        changed = False
+        for comp in components:
+            cid = comp.id
+            if levels[cid] >= AFFECTED_THRESHOLD:
+                continue
+
+            max_upstream_wait = 0.0
+            for src_id, _dst_id, edge_data in graph.in_edges(cid, data=True):
+                if levels[src_id] >= AFFECTED_THRESHOLD:
+                    continue
+                for link in edge_data["links"]:
+                    if link.strength >= UPSTREAM_RECOVERY_WAIT_THRESHOLD:
+                        wait = recovery_hours[src_id] * link.strength
+                        if wait > max_upstream_wait:
+                            max_upstream_wait = wait
+
+            candidate = round(own_repair[cid] + max_upstream_wait, 2)
+            if abs(candidate - recovery_hours[cid]) > 0.01:
+                recovery_hours[cid] = candidate
+                changed = True
+
+        if not changed:
+            break
+
+    return recovery_hours
+
+
+def _build_recovery_timeline(
+    components: list[SimComponent],
+    levels: dict[str, float],
+    recovery_hours: dict[str, float],
+) -> list[RecoveryTimelinePoint]:
+    """Sample operational recovery curve from hour 0 through full restoration."""
+    max_hours = max(recovery_hours.values(), default=0.0)
+    total_weight = float(sum(c.criticality for c in components)) or 1.0
+
+    if max_hours <= 0.0:
+        return [
+            RecoveryTimelinePoint(
+                hour=0.0,
+                recovered_count=len(components),
+                affected_remaining_count=0,
+                operational_score=100.0,
+            )
+        ]
+
+    checkpoints = sorted(
+        {
+            0.0,
+            *[round(max_hours * (i / 8.0), 2) for i in range(1, 8)],
+            round(max_hours, 2),
+        }
+    )
+
+    timeline: list[RecoveryTimelinePoint] = []
+    for hr in checkpoints:
+        remaining_weighted_loss = 0.0
+        affected_remaining = 0
+        for comp in components:
+            cid = comp.id
+            node_rec = recovery_hours[cid]
+            if levels[cid] >= AFFECTED_THRESHOLD or hr >= node_rec:
+                lvl_at_hr = 1.0
+            elif node_rec > 0:
+                progress = _clamp(hr / node_rec)
+                lvl_at_hr = levels[cid] + (1.0 - levels[cid]) * progress
+            else:
+                lvl_at_hr = 1.0
+
+            if lvl_at_hr < AFFECTED_THRESHOLD:
+                affected_remaining += 1
+            remaining_weighted_loss += (1.0 - lvl_at_hr) * comp.criticality
+
+        op_score = round(
+            (1.0 - remaining_weighted_loss / total_weight) * 100.0, 2
+        )
+        timeline.append(
+            RecoveryTimelinePoint(
+                hour=hr,
+                recovered_count=len(components) - affected_remaining,
+                affected_remaining_count=affected_remaining,
+                operational_score=op_score,
+            )
+        )
+
+    return timeline
+
+
 def run_cascading_simulation(
     components: list[SimComponent],
     dependencies: list[SimDependency],
-    disruption: SimDisruption,
+    disruption: SimDisruption | None = None,
     interventions: list[SimIntervention] | None = None,
+    disruptions: list[SimDisruption] | None = None,
 ) -> SimulationResult:
     """
     Execute a deterministic, transparent rule-based cascading simulation.
 
-    Same inputs and rule version always produce identical, traceable results.
+    Accepts either a single `disruption` or a list of simultaneous `disruptions`.
     """
+    active_disruptions: list[SimDisruption] = list(disruptions or [])
+    if disruption is not None and not active_disruptions:
+        active_disruptions = [disruption]
+    if not active_disruptions:
+        raise ValueError("At least one disruption must be provided.")
+
+    primary_disruption = active_disruptions[0]
     active_interventions = interventions or []
     graph = build_dependency_graph(components, dependencies)
     comp_by_id = {c.id: c for c in components}
 
-    if disruption.target_component_id not in comp_by_id:
-        raise ValueError(
-            f"Target component '{disruption.target_component_id}' does not exist."
-        )
+    for d in active_disruptions:
+        if d.target_component_id not in comp_by_id:
+            raise ValueError(
+                f"Target component '{d.target_component_id}' does not exist."
+            )
 
     # Sum intervention backup capacity per target component
     intervention_backup_by_id: dict[str, float] = {c.id: 0.0 for c in components}
@@ -102,30 +245,42 @@ def run_cascading_simulation(
                 + iv.added_backup_capacity
             )
 
-    # Shortest directed hop distance from initial disruption target
-    hop_distances: dict[str, int] = nx.shortest_path_length(
-        graph, source=disruption.target_component_id
-    )
+    # Combine simultaneous direct hits on the same target via Noisy-OR
+    direct_survival_by_target: dict[str, float] = {}
+    disruption_names_by_target: dict[str, list[str]] = {}
+    for d in active_disruptions:
+        tid = d.target_component_id
+        sev = _clamp(d.severity)
+        direct_survival_by_target[tid] = (
+            direct_survival_by_target.get(tid, 1.0) * (1.0 - sev)
+        )
+        disruption_names_by_target.setdefault(tid, []).append(
+            f"{d.name} ({sev:.2f})"
+        )
 
-    # Track continuous operational levels and diagnostics per node
+    target_ids = list(direct_survival_by_target.keys())
+    hop_distances = _compute_multi_source_hops(graph, target_ids)
+
     levels: dict[str, float] = {c.id: 1.0 for c in components}
     raw_stress_by_node: dict[str, float] = {c.id: 0.0 for c in components}
     net_stress_by_node: dict[str, float] = {c.id: 0.0 for c in components}
     sources_by_node: dict[str, list[str]] = {c.id: [] for c in components}
     mitigated_flags: dict[str, bool] = {c.id: False for c in components}
+    direct_floor_loss_by_id: dict[str, float] = {c.id: 0.0 for c in components}
 
-    # --- Step 0: Apply initial disruption to target ---
-    target_id = disruption.target_component_id
-    raw_initial_loss = _clamp(disruption.severity)
-    target_iv_backup = intervention_backup_by_id[target_id]
-    effective_initial_loss = max(0.0, raw_initial_loss - target_iv_backup)
+    # --- Step 0: Apply all initial disruptions simultaneously ---
+    for tid, survival in direct_survival_by_target.items():
+        raw_initial_loss = _clamp(1.0 - survival)
+        target_iv_backup = intervention_backup_by_id[tid]
+        effective_initial_loss = max(0.0, raw_initial_loss - target_iv_backup)
 
-    if target_iv_backup > 0.0 and raw_initial_loss > 0.0:
-        mitigated_flags[target_id] = True
+        if target_iv_backup > 0.0 and raw_initial_loss > 0.0:
+            mitigated_flags[tid] = True
 
-    levels[target_id] = round(1.0 - effective_initial_loss, 4)
-    raw_stress_by_node[target_id] = round(raw_initial_loss, 4)
-    net_stress_by_node[target_id] = round(effective_initial_loss, 4)
+        direct_floor_loss_by_id[tid] = effective_initial_loss
+        levels[tid] = round(1.0 - effective_initial_loss, 4)
+        raw_stress_by_node[tid] = round(raw_initial_loss, 4)
+        net_stress_by_node[tid] = round(effective_initial_loss, 4)
 
     def _snapshot_states() -> list[NodeStepState]:
         return [
@@ -142,11 +297,12 @@ def run_cascading_simulation(
             for c in components
         ]
 
+    target_codes = ", ".join(comp_by_id[tid].code for tid in target_ids)
     steps: list[SimulationStep] = [
         SimulationStep(
             step_index=0,
-            label=f"Step 0 — Initial disruption on {comp_by_id[target_id].code}",
-            changed_component_ids=[target_id],
+            label=f"Step 0 — Initial disruption on {target_codes}",
+            changed_component_ids=target_ids,
             states=_snapshot_states(),
         )
     ]
@@ -162,7 +318,6 @@ def run_cascading_simulation(
             if not incoming_edges:
                 continue
 
-            # Bounded Noisy-OR combination of all incoming edge stresses
             survival_product = 1.0
             contributing: list[str] = []
 
@@ -185,16 +340,17 @@ def run_cascading_simulation(
             effective_backup = _clamp(comp.backup_capacity + iv_backup)
             net_stress = max(0.0, combined_raw_stress - effective_backup)
 
-            # Preserve direct hit if target is also part of a cycle
-            direct_floor_loss = effective_initial_loss if cid == target_id else 0.0
-            final_loss = _clamp(max(direct_floor_loss, net_stress))
+            direct_floor = direct_floor_loss_by_id[cid]
+            final_loss = _clamp(max(direct_floor, net_stress))
             candidate_level = round(1.0 - final_loss, 4)
 
             if iv_backup > 0.0 and combined_raw_stress > 0.0:
                 mitigated_flags[cid] = True
 
-            raw_stress_by_node[cid] = round(combined_raw_stress, 4)
-            net_stress_by_node[cid] = round(net_stress, 4)
+            raw_stress_by_node[cid] = round(
+                max(direct_floor, combined_raw_stress), 4
+            )
+            net_stress_by_node[cid] = round(max(direct_floor, net_stress), 4)
             sources_by_node[cid] = contributing
 
             if not math.isclose(
@@ -216,6 +372,20 @@ def run_cascading_simulation(
             )
         )
 
+    # --- Recovery-time estimation & timeline curve (v2.0) ---
+    recovery_hours = _estimate_recovery_hours(
+        components=components,
+        graph=graph,
+        levels=levels,
+        intervention_backup_by_id=intervention_backup_by_id,
+    )
+    recovery_timeline = _build_recovery_timeline(
+        components=components,
+        levels=levels,
+        recovery_hours=recovery_hours,
+    )
+    estimated_full_recovery = round(max(recovery_hours.values(), default=0.0), 2)
+
     # --- Build transparent per-node traces & overall impact metrics ---
     node_traces: list[NodeImpactTrace] = []
     initially_disrupted_count = 0
@@ -225,6 +395,7 @@ def run_cascading_simulation(
     critical_services_affected: list[str] = []
     weighted_loss = 0.0
     max_possible_weight = float(sum(c.criticality for c in components)) or 1.0
+    target_set = set(target_ids)
 
     for comp in components:
         cid = comp.id
@@ -233,13 +404,13 @@ def run_cascading_simulation(
         hop = hop_distances.get(cid)
         iv_backup = intervention_backup_by_id[cid]
         eff_backup = _clamp(
-            iv_backup if cid == target_id else comp.backup_capacity + iv_backup
+            iv_backup if cid in target_set else comp.backup_capacity + iv_backup
         )
         mitigated = mitigated_flags[cid]
         status = classify_status(final_level, mitigated)
         is_affected = final_level < AFFECTED_THRESHOLD
 
-        if cid == target_id and is_affected:
+        if cid in target_set and is_affected:
             scope = "initial"
             initially_disrupted_count += 1
         elif hop == 1 and is_affected:
@@ -261,18 +432,20 @@ def run_cascading_simulation(
 
         weighted_contrib = round(loss * comp.criticality, 4)
         weighted_loss += weighted_contrib
+        est_rec = recovery_hours[cid]
 
-        if cid == target_id:
+        if cid in target_set:
+            hit_list = ", ".join(disruption_names_by_target[cid])
             explanation = (
-                f"Initial target of '{disruption.name}' (severity {raw_initial_loss:.2f}, "
-                f"intervention buffer {iv_backup:.2f}) -> net loss {loss:.2f}."
+                f"Initial target of [{hit_list}] (intervention buffer {iv_backup:.2f}) "
+                f"-> net loss {loss:.2f}, est. recovery {est_rec:.1f}h."
             )
         elif sources_by_node[cid]:
             explanation = (
                 f"Hop {hop}: raw incoming stress {raw_stress_by_node[cid]:.2f} "
                 f"minus effective backup {eff_backup:.2f} (base {comp.backup_capacity:.2f} + "
                 f"intervention {iv_backup:.2f}) -> net stress {net_stress_by_node[cid]:.2f}, "
-                f"operational level {final_level:.2f}."
+                f"level {final_level:.2f}, est. recovery {est_rec:.1f}h."
             )
         else:
             explanation = "No upstream disruption stress reached this component."
@@ -296,6 +469,7 @@ def run_cascading_simulation(
                 effective_backup_capacity=round(eff_backup, 4),
                 net_stress=net_stress_by_node[cid],
                 weighted_impact_contribution=weighted_contrib,
+                estimated_recovery_hours=est_rec,
                 mitigated_by_intervention=mitigated,
                 contributing_sources=sources_by_node[cid],
                 explanation=explanation,
@@ -321,6 +495,7 @@ def run_cascading_simulation(
         max_possible_weight=max_possible_weight,
         overall_impact_score=overall_score,
         severity_band=classify_severity_band(overall_score),
+        estimated_full_recovery_hours=estimated_full_recovery,
         formula_summary=(
             f"Overall Impact Score = (weighted_loss {weighted_loss:.2f} / "
             f"total_criticality_weight {max_possible_weight:.0f}) × 100 = {overall_score:.2f}%"
@@ -335,15 +510,17 @@ def run_cascading_simulation(
             "and synthetic/user-entered parameters. Not a real-time sensor alert or "
             "scientifically validated prediction."
         ),
-        disruption=disruption,
+        disruption=primary_disruption,
+        disruptions=active_disruptions,
         interventions=active_interventions,
         steps=steps,
         node_traces=node_traces,
         impact_summary=impact_summary,
+        recovery_timeline=recovery_timeline,
         methodology_notes=[
-            "Step 0 applies disruption severity to the target component (reduced by any direct intervention backup).",
+            "Step 0 applies all configured disruptions simultaneously (combining multiple hits on the same node via Noisy-OR, reduced by direct intervention backup).",
             "Each subsequent step combines incoming dependency stresses via bounded Noisy-OR: 1 - prod(1 - source_loss * strength).",
             "Component effective backup (base_backup_capacity + intervention_backup) is subtracted before updating operational level.",
-            "Propagation halts automatically when operational levels stabilize (< 0.001 delta) or after 20 steps, preventing cycle loops.",
+            "Estimated recovery hours combine component repair effort (recovery_hours_base × loss × intervention speedup) plus upstream dependency wait for links with strength >= 0.50.",
         ],
     )

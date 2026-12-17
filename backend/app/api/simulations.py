@@ -49,11 +49,12 @@ def simulate_environment_disruption(
         )
 
     component_ids = {c.id for c in db_components}
-    if payload.disruption.target_component_id not in component_ids:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Disruption target_component_id does not belong to this environment.",
-        )
+    for d in payload.disruptions:
+        if d.target_component_id not in component_ids:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Disruption target_component_id '{d.target_component_id}' does not belong to this environment.",
+            )
 
     if payload.baseline_simulation_id is not None:
         baseline = db.get(SimulationRecord, payload.baseline_simulation_id)
@@ -77,6 +78,7 @@ def simulate_environment_disruption(
             category=c.category,
             criticality=c.criticality,
             backup_capacity=c.backup_capacity,
+            recovery_hours_base=c.recovery_hours_base,
         )
         for c in db_components
     ]
@@ -90,15 +92,18 @@ def simulate_environment_disruption(
         )
         for d in db_dependencies
     ]
-    sim_disruption = SimDisruption(
-        name=payload.disruption.name,
-        target_component_id=payload.disruption.target_component_id,
-        disruption_type=payload.disruption.disruption_type,
-        severity=payload.disruption.severity,
-        start_step=payload.disruption.start_step,
-        duration_hours=payload.disruption.duration_hours,
-        description=payload.disruption.description,
-    )
+    sim_disruptions = [
+        SimDisruption(
+            name=d.name,
+            target_component_id=d.target_component_id,
+            disruption_type=d.disruption_type,
+            severity=d.severity,
+            start_step=d.start_step,
+            duration_hours=d.duration_hours,
+            description=d.description,
+        )
+        for d in payload.disruptions
+    ]
     sim_interventions = [
         SimIntervention(
             id=iv.id,
@@ -114,7 +119,7 @@ def simulate_environment_disruption(
     result = run_cascading_simulation(
         components=sim_components,
         dependencies=sim_dependencies,
-        disruption=sim_disruption,
+        disruptions=sim_disruptions,
         interventions=sim_interventions,
     )
 
@@ -127,7 +132,8 @@ def simulate_environment_disruption(
         input_snapshot = {
             "components": [asdict(c) for c in sim_components],
             "dependencies": [asdict(d) for d in sim_dependencies],
-            "disruption": payload.disruption.model_dump(),
+            "disruption": payload.disruptions[0].model_dump(),
+            "disruptions": [d.model_dump() for d in payload.disruptions],
             "interventions": [iv.model_dump() for iv in payload.interventions],
         }
         record = SimulationRecord(

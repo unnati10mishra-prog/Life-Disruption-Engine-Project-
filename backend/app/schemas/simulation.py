@@ -1,8 +1,8 @@
-"""Pydantic schemas for running simulations and inspecting impact results (FR-04..FR-07)."""
+"""Pydantic schemas for running simulations and inspecting impact results (v2.0)."""
 
 from datetime import datetime
 from typing import Literal
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 DisruptionCategory = Literal[
     "power_outage",
@@ -42,11 +42,26 @@ class InterventionInput(BaseModel):
 
 
 class SimulationRunRequest(BaseModel):
-    scenario_name: str = Field(default="Hypothetical Scenario", min_length=2, max_length=160)
-    disruption: DisruptionInput
+    scenario_name: str = Field(
+        default="Hypothetical Scenario", min_length=2, max_length=160
+    )
+    disruption: DisruptionInput | None = None
+    disruptions: list[DisruptionInput] = Field(default_factory=list)
     interventions: list[InterventionInput] = Field(default_factory=list)
     save: bool = True
     baseline_simulation_id: str | None = None
+
+    @model_validator(mode="after")
+    def ensure_at_least_one_disruption(self) -> "SimulationRunRequest":
+        if not self.disruptions and self.disruption is None:
+            raise ValueError(
+                "Provide either `disruption` or a non-empty `disruptions` list."
+            )
+        if not self.disruptions and self.disruption is not None:
+            self.disruptions = [self.disruption]
+        elif self.disruptions and self.disruption is None:
+            self.disruption = self.disruptions[0]
+        return self
 
 
 class NodeStepStateRead(BaseModel):
@@ -67,6 +82,13 @@ class SimulationStepRead(BaseModel):
     states: list[NodeStepStateRead]
 
 
+class RecoveryTimelinePointRead(BaseModel):
+    hour: float
+    recovered_count: int
+    affected_remaining_count: int
+    operational_score: float
+
+
 class NodeImpactTraceRead(BaseModel):
     component_id: str
     code: str
@@ -85,6 +107,7 @@ class NodeImpactTraceRead(BaseModel):
     effective_backup_capacity: float
     net_stress: float
     weighted_impact_contribution: float
+    estimated_recovery_hours: float = 0.0
     mitigated_by_intervention: bool
     contributing_sources: list[str]
     explanation: str
@@ -102,6 +125,7 @@ class ImpactSummaryRead(BaseModel):
     max_possible_weight: float
     overall_impact_score: float
     severity_band: str
+    estimated_full_recovery_hours: float = 0.0
     formula_summary: str
 
 
@@ -115,10 +139,12 @@ class SimulationResultRead(BaseModel):
     scenario_name: str
     environment_id: str
     disruption: DisruptionInput
+    disruptions: list[DisruptionInput] = Field(default_factory=list)
     interventions: list[InterventionInput]
     steps: list[SimulationStepRead]
     node_traces: list[NodeImpactTraceRead]
     impact_summary: ImpactSummaryRead
+    recovery_timeline: list[RecoveryTimelinePointRead] = Field(default_factory=list)
     methodology_notes: list[str]
 
 

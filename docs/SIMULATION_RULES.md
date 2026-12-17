@@ -1,6 +1,6 @@
-# LDE Simulation Rules Specification (v1.0 — Implemented in Phase 4)
+# LDE Simulation Rules Specification (v2.0)
 
-This document defines the transparent, deterministic, rule-based cascading logic implemented in `backend/app/simulation/engine.py`. Nothing is hardcoded or hidden behind machine learning.
+This document defines the transparent, deterministic, rule-based cascading and recovery logic implemented in `backend/app/simulation/engine.py`. Nothing is hardcoded or hidden behind machine learning.
 
 > **Disclaimer:** Every simulation result is a **hypothetical scenario output** based on modeled assumptions—not a verified real-world forecast.
 
@@ -41,3 +41,12 @@ Using `nx.shortest_path_length(G, source=target_id)`:
 - `max_weight = sum(node.criticality for node in V)`
 - `overall_impact_score = round((weighted_loss / max_weight) * 100.0, 2)`
 - Every node's exact formula terms (`combined_raw_stress`, `effective_backup`, `net_stress`, contributing edges, and weighted contribution) are returned in the API trace.
+
+## 6. Multi-Disruption & Recovery-Time Modeling (v2.0)
+- **Simultaneous Disruptions**: Step 0 accepts `disruptions: list[SimDisruption]`. Multiple direct hits on the same target combine via bounded Noisy-OR. Hop distances use the shortest path from any target.
+- **Recovery Hours Estimation**:
+  - Unaffected components (`operational_level >= 0.85`) have `estimated_recovery_hours = 0.0`.
+  - Degraded components require `own_repair = recovery_hours_base * loss * speedup_factor`, where `speedup_factor = max(0.60, 1.0 - intervention_backup * 0.40)`.
+  - Downstream components also wait on degraded upstream dependencies (`strength >= 0.50`): `upstream_wait = max(src.estimated_recovery_hours * strength)`.
+  - `estimated_recovery_hours = round(own_repair + upstream_wait, 2)`.
+  - `recovery_timeline` samples operational recovery score from `0h` to `estimated_full_recovery_hours`.

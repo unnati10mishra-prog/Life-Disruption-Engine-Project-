@@ -1,4 +1,5 @@
 import type { ScreenId, SimulationResult } from "../types/lde";
+import { RecoveryTimelineChart } from "../components/charts/RecoveryTimelineChart";
 
 interface ImpactPageProps {
   simulation: SimulationResult | null;
@@ -97,10 +98,20 @@ export function ImpactPage({ simulation, onNavigate }: ImpactPageProps) {
           accent="var(--accent-brass)"
         />
         <MetricCard
-          label="Mitigated Components"
-          value={`${s.mitigatedCount}`}
-          sub="Buffered by active interventions"
+          label="Est. Full Recovery"
+          value={`${s.estimatedFullRecoveryHours.toFixed(1)} hrs`}
+          sub={`Mitigated assets: ${s.mitigatedCount}`}
           accent="var(--status-recovered)"
+        />
+      </div>
+
+      <div className="lde-panel-box">
+        <h2 className="lde-panel-title" style={{ marginBottom: "10px" }}>
+          Estimated Recovery Timeline (Rule-Based Hours to Restore)
+        </h2>
+        <RecoveryTimelineChart
+          primaryLabel={simulation.scenarioName}
+          primaryPoints={simulation.recoveryTimeline}
         />
       </div>
 
@@ -150,6 +161,7 @@ export function ImpactPage({ simulation, onNavigate }: ImpactPageProps) {
               <th>Raw Stress</th>
               <th>Eff. Backup</th>
               <th>Final Level</th>
+              <th>Est. Recovery</th>
               <th>Weighted Contrib</th>
               <th>Rule Explanation</th>
             </tr>
@@ -192,6 +204,9 @@ export function ImpactPage({ simulation, onNavigate }: ImpactPageProps) {
                     <span className={`status-dot status-${trace.finalStatus}`} />
                     {Math.round(trace.finalLevel * 100)}%
                   </span>
+                </td>
+                <td style={{ fontFamily: "var(--font-mono)" }}>
+                  {trace.estimatedRecoveryHours.toFixed(1)}h
                 </td>
                 <td style={{ fontFamily: "var(--font-mono)" }}>
                   {trace.weightedImpactContribution.toFixed(2)}

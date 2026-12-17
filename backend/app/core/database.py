@@ -37,11 +37,27 @@ def get_db() -> Generator[Session, None, None]:
 
 
 def init_db() -> None:
-    """Create all registered ORM tables if they do not yet exist."""
+    """Create all registered ORM tables and ensure v2.0 additive columns exist on SQLite."""
     import app.models.infrastructure  # noqa: F401
     import app.models.simulation  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
+
+    if is_sqlite:
+        with engine.begin() as conn:
+            cols = {
+                row[1]
+                for row in conn.execute(
+                    text("PRAGMA table_info(infrastructure_components)")
+                ).fetchall()
+            }
+            if cols and "recovery_hours_base" not in cols:
+                conn.execute(
+                    text(
+                        "ALTER TABLE infrastructure_components "
+                        "ADD COLUMN recovery_hours_base FLOAT NOT NULL DEFAULT 4.0"
+                    )
+                )
 
 
 def check_database_connection() -> bool:

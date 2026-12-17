@@ -18,6 +18,7 @@ interface InfrastructurePageProps {
     criticality: number;
     capacityLabel: string;
     backupCapacity: number;
+    recoveryHoursBase: number;
     location: Location3D;
   }) => Promise<void>;
   onUpdateComponent: (
@@ -30,6 +31,7 @@ interface InfrastructurePageProps {
       criticality: number;
       capacityLabel: string;
       backupCapacity: number;
+      recoveryHoursBase: number;
       location: Location3D;
     }
   ) => Promise<void>;
@@ -62,6 +64,7 @@ export function InfrastructurePage({
   const [criticality, setCriticality] = useState<number>(3);
   const [capacityLabel, setCapacityLabel] = useState("");
   const [backupCapacity, setBackupCapacity] = useState<number>(0.1);
+  const [recoveryHoursBase, setRecoveryHoursBase] = useState<number>(4.0);
   const [locX, setLocX] = useState<number>(0);
   const [locZ, setLocZ] = useState<number>(0);
   const [width, setWidth] = useState<number>(DEFAULT_LOCATION.width);
@@ -81,6 +84,7 @@ export function InfrastructurePage({
     setCriticality(3);
     setCapacityLabel("");
     setBackupCapacity(0.1);
+    setRecoveryHoursBase(4.0);
     setLocX(0);
     setLocZ(0);
     setWidth(6);
@@ -98,6 +102,7 @@ export function InfrastructurePage({
     setCriticality(comp.criticality);
     setCapacityLabel(comp.capacityLabel);
     setBackupCapacity(comp.backupCapacity);
+    setRecoveryHoursBase(comp.recoveryHoursBase);
     setLocX(comp.location.x);
     setLocZ(comp.location.z);
     setWidth(comp.location.width);
@@ -128,6 +133,7 @@ export function InfrastructurePage({
       criticality,
       capacityLabel: capacityLabel.trim(),
       backupCapacity,
+      recoveryHoursBase,
       location: {
         x: locX,
         y: 0,
@@ -360,7 +366,7 @@ export function InfrastructurePage({
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "1fr 1fr 1fr",
+              gridTemplateColumns: "1fr 1fr",
               gap: "8px",
             }}
           >
@@ -394,7 +400,15 @@ export function InfrastructurePage({
                 onChange={(e) => setBackupCapacity(Number(e.target.value))}
               />
             </div>
+          </div>
 
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "1fr 1fr",
+              gap: "8px",
+            }}
+          >
             <div className="lde-form-row">
               <label className="lde-form-label" htmlFor="comp-cap">
                 Capacity Label
@@ -405,6 +419,22 @@ export function InfrastructurePage({
                 placeholder="500 kW"
                 value={capacityLabel}
                 onChange={(e) => setCapacityLabel(e.target.value)}
+              />
+            </div>
+
+            <div className="lde-form-row">
+              <label className="lde-form-label" htmlFor="comp-rec">
+                Base Recovery (hrs)
+              </label>
+              <input
+                id="comp-rec"
+                type="number"
+                min={0.5}
+                max={240}
+                step={0.5}
+                className="lde-input"
+                value={recoveryHoursBase}
+                onChange={(e) => setRecoveryHoursBase(Number(e.target.value))}
               />
             </div>
           </div>

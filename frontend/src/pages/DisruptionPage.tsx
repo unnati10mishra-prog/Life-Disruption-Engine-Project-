@@ -14,7 +14,7 @@ interface DisruptionPageProps {
   initialDraft: DisruptionConfig | null;
   onRunDisruption: (
     scenarioName: string,
-    disruption: DisruptionConfig,
+    disruptions: DisruptionConfig[],
     interventions: InterventionConfig[]
   ) => Promise<void>;
 }
@@ -44,6 +44,11 @@ export function DisruptionPage({
       "Hypothetical equipment failure used to evaluate downstream service dependencies."
   );
 
+  // Additional simultaneous disruptions (v2.0)
+  const [extraDisruptions, setExtraDisruptions] = useState<DisruptionConfig[]>(
+    []
+  );
+
   // Optional interventions (FR-07)
   const [interventions, setInterventions] = useState<InterventionConfig[]>([]);
   const [ivName, setIvName] = useState("Backup Generator / Buffer");
@@ -67,6 +72,27 @@ export function DisruptionPage({
   const effectiveTarget = targetId || components[0]?.id || "";
   const effectiveIvTarget =
     ivTargetId || components[1]?.id || components[0]?.id || "";
+  const compById = new Map(components.map((c) => [c.id, c]));
+
+  const buildCurrentDisruption = (): DisruptionConfig => {
+    const parsedDuration =
+      durationHours.trim() === "" ? null : Number(durationHours);
+    return {
+      name: disruptionName.trim(),
+      targetComponentId: effectiveTarget,
+      disruptionType: category,
+      severity,
+      startStep: 0,
+      durationHours:
+        parsedDuration && parsedDuration > 0 ? parsedDuration : null,
+      description: description.trim(),
+    };
+  };
+
+  const handleStageAdditionalDisruption = () => {
+    if (!effectiveTarget || !disruptionName.trim()) return;
+    setExtraDisruptions((prev) => [...prev, buildCurrentDisruption()]);
+  };
 
   const handleAddIntervention = () => {
     if (!effectiveIvTarget || !ivName.trim()) return;
@@ -87,22 +113,16 @@ export function DisruptionPage({
     if (!effectiveTarget) return;
     setBusy(true);
     setError(null);
-    const parsedDuration =
-      durationHours.trim() === "" ? null : Number(durationHours);
+
+    const allDisruptions =
+      extraDisruptions.length > 0
+        ? extraDisruptions
+        : [buildCurrentDisruption()];
 
     try {
       await onRunDisruption(
         scenarioName.trim() || "Hypothetical Scenario",
-        {
-          name: disruptionName.trim(),
-          targetComponentId: effectiveTarget,
-          disruptionType: category,
-          severity,
-          startStep: 0,
-          durationHours:
-            parsedDuration && parsedDuration > 0 ? parsedDuration : null,
-          description: description.trim(),
-        },
+        allDisruptions,
         interventions
       );
     } catch (err: unknown) {
@@ -114,14 +134,15 @@ export function DisruptionPage({
     }
   };
 
-  const compById = new Map(components.map((c) => [c.id, c]));
-
   return (
     <div className="lde-page-wide">
       <div className="lde-page-header">
         <div>
-          <h1 style={{ margin: 0, fontSize: "18px", fontWeight: 600 }}>
-            Disruption & Intervention Configuration (FR-04 / FR-07)
+          <div className="lde-page-eyebrow">
+            FR-04 / FR-07 · Multi-Disruption & Intervention Setup
+          </div>
+          <h1 style={{ margin: 0, fontSize: "20px", fontWeight: 600 }}>
+            Disruption & Intervention Configuration
           </h1>
           <p
             style={{
@@ -130,8 +151,9 @@ export function DisruptionPage({
               color: "var(--text-warm-grey)",
             }}
           >
-            Environment: <strong>{environment.name}</strong> — Configure a
-            controlled hypothetical disruption and optional mitigation measures.
+            Environment: <strong>{environment.name}</strong> — Configure one or
+            multiple simultaneous hypothetical disruptions and optional mitigation
+            measures.
           </p>
         </div>
       </div>
@@ -140,7 +162,7 @@ export function DisruptionPage({
         className="lde-panel-box"
         style={{
           borderColor: "var(--status-warning)",
-          backgroundColor: "rgba(184, 135, 61, 0.08)",
+          backgroundColor: "rgba(194, 142, 66, 0.08)",
           fontSize: "12px",
           color: "var(--text-ivory)",
         }}
@@ -287,13 +309,28 @@ export function DisruptionPage({
             <textarea
               id="sim-desc"
               className="lde-input"
-              rows={3}
+              rows={2}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
             />
           </div>
 
-          <div style={{ display: "flex", gap: "10px", marginTop: "14px" }}>
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: "8px",
+              marginTop: "10px",
+              marginBottom: extraDisruptions.length > 0 ? "12px" : "0",
+            }}
+          >
+            <button
+              type="button"
+              className="lde-btn-ghost"
+              onClick={handleStageAdditionalDisruption}
+            >
+              + Stage Simultaneous Disruption
+            </button>
             <button
               type="submit"
               className="lde-btn"
@@ -301,9 +338,60 @@ export function DisruptionPage({
             >
               {busy
                 ? "Running & Saving..."
-                : `Run & Save Simulation (${interventions.length} interventions)`}
+                : `Run & Save Simulation (${Math.max(1, extraDisruptions.length)} disruption${extraDisruptions.length > 1 ? "s" : ""}, ${interventions.length} interventions)`}
             </button>
           </div>
+
+          {extraDisruptions.length > 0 && (
+            <div
+              style={{
+                borderTop: "1px solid var(--border-subtle)",
+                paddingTop: "10px",
+              }}
+            >
+              <div
+                style={{
+                  fontSize: "10.5px",
+                  fontFamily: "var(--font-mono)",
+                  color: "var(--accent-brass)",
+                  marginBottom: "6px",
+                }}
+              >
+                STAGED SIMULTANEOUS DISRUPTIONS ({extraDisruptions.length})
+              </div>
+              {extraDisruptions.map((d, idx) => (
+                <div
+                  key={idx}
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    padding: "6px 8px",
+                    marginBottom: "4px",
+                    backgroundColor: "var(--bg-obsidian)",
+                    border: "1px solid var(--border-subtle)",
+                    fontSize: "11.5px",
+                  }}
+                >
+                  <span>
+                    <strong>{compById.get(d.targetComponentId)?.code}</strong>:{" "}
+                    {d.name} ({Math.round(d.severity * 100)}%)
+                  </span>
+                  <button
+                    type="button"
+                    className="lde-btn-danger"
+                    onClick={() =>
+                      setExtraDisruptions((prev) =>
+                        prev.filter((_, i) => i !== idx)
+                      )
+                    }
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </form>
 
         <div className="lde-panel-box">

@@ -8,6 +8,7 @@ import type {
   SimulationResult,
 } from "../types/lde";
 import * as api from "../api/client";
+import { RecoveryTimelineChart } from "../components/charts/RecoveryTimelineChart";
 
 interface ComparisonPageProps {
   environmentId: string | null;
@@ -251,6 +252,12 @@ export function ComparisonPage({
                 ).toFixed(2)}{" "}
                 pts · Affected Delta:{" "}
                 {candSum.totalAffectedCount - baseSum.totalAffectedCount} assets
+                · Recovery Delta:{" "}
+                {(
+                  candSum.estimatedFullRecoveryHours -
+                  baseSum.estimatedFullRecoveryHours
+                ).toFixed(1)}
+                h
               </div>
             </div>
           )}
@@ -407,6 +414,21 @@ export function ComparisonPage({
           ))}
         </div>
       </div>
+
+      {/* Recovery Curve Comparison (v2.0) */}
+      {baselineRun && candidateRun && baselineRun.recoveryTimeline.length > 0 && (
+        <div className="lde-panel-box">
+          <h2 className="lde-panel-title" style={{ marginBottom: "10px" }}>
+            Recovery Timeline Comparison (Hours to Full Restoration)
+          </h2>
+          <RecoveryTimelineChart
+            primaryLabel={`Baseline: ${baselineRun.scenarioName} (${baselineRun.impactSummary.estimatedFullRecoveryHours.toFixed(1)}h)`}
+            primaryPoints={baselineRun.recoveryTimeline}
+            comparisonLabel={`Comparison: ${candidateRun.scenarioName} (${candidateRun.impactSummary.estimatedFullRecoveryHours.toFixed(1)}h)`}
+            comparisonPoints={candidateRun.recoveryTimeline}
+          />
+        </div>
+      )}
 
       {/* Component Delta Table */}
       {baselineRun && candidateRun && (

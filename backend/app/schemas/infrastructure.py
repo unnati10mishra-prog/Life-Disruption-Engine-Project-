@@ -96,6 +96,7 @@ class ComponentBase(BaseModel):
     criticality: int = Field(default=3, ge=1, le=5)
     capacity_label: str = Field(default="", max_length=80)
     backup_capacity: float = Field(default=0.0, ge=0.0, le=1.0)
+    recovery_hours_base: float = Field(default=4.0, ge=0.25, le=240.0)
     location_data: Location3DSchema = Field(default_factory=Location3DSchema)
 
 
@@ -112,6 +113,7 @@ class ComponentUpdate(BaseModel):
     criticality: int | None = Field(default=None, ge=1, le=5)
     capacity_label: str | None = Field(default=None, max_length=80)
     backup_capacity: float | None = Field(default=None, ge=0.0, le=1.0)
+    recovery_hours_base: float | None = Field(default=None, ge=0.25, le=240.0)
     location_data: Location3DSchema | None = None
 
 

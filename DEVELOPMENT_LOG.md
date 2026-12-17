@@ -149,6 +149,18 @@ This log records architectural decisions, implementation phases, verification ch
 - **Verification**:
   - `pytest -v` in `backend/`: `13 passed` (`4.28s`), including `test_seed_multiple_environment_presets`.
   - `npm.cmd --prefix frontend run build`: `tsc -b && vite build` succeeded (`671 modules transformed`, `9.46s`).
+- **Git**: Committed as `00e32ee` and pushed to `origin/main`.
+
+---
+
+## 2026-12-17 — v2.0 Phase A: Recovery-Time Modeling & Multi-Disruption Engine (Implemented & Verified)
+- Added `recovery_hours_base` to `InfrastructureComponent` (`backend/app/models/infrastructure.py`), Alembic migration `0002_v2_recovery_hours.py`, and safe additive SQLite column upgrade in `init_db()`.
+- Upgraded simulation engine (`backend/app/simulation/engine.py`, `models.py`, `docs/SIMULATION_RULES.md` to `v2.0`) to support simultaneous multi-disruption scenarios and transparent rule-based recovery-time estimation (`own_repair + max_upstream_wait`, plus hourly `recovery_timeline` checkpoints).
+- Upgraded `DisruptionPage.tsx` (stage multiple simultaneous disruptions), `InfrastructurePage.tsx` (`Base Recovery hrs`), `RightInspector.tsx`, `ImpactPage.tsx`, and `ComparisonPage.tsx` with `RecoveryTimelineChart.tsx` (SVG recovery curve & baseline-vs-intervention recovery comparison).
+- **Verification**:
+  - `pytest -v` in `backend/`: `16 passed` (`6.39s`), including `test_hand_calculated_recovery_time_with_upstream_wait`, `test_simultaneous_multi_disruption_and_intervention_recovery_speedup`, and `test_multi_disruption_endpoint_returns_recovery_timeline`.
+  - `npm.cmd --prefix frontend run build`: `tsc -b && vite build` succeeded (`672 modules transformed`, `12.79s`).
+
 
 
 

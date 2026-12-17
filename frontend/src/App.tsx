@@ -237,20 +237,20 @@ export default function App() {
 
   const handleRunDisruption = async (
     scenarioName: string,
-    disruption: DisruptionConfig,
+    disruptions: DisruptionConfig[],
     interventions: InterventionConfig[]
   ) => {
-    if (!activeEnvId) return;
+    if (!activeEnvId || disruptions.length === 0) return;
     const result = await api.runSimulation(activeEnvId, {
       scenarioName,
-      disruption,
+      disruptions,
       interventions,
       save: true,
     });
     setActiveSimulation(result);
     setActiveStepIndex(0);
     setIsPlayingCascade(result.steps.length > 1);
-    setSelectedId(disruption.targetComponentId);
+    setSelectedId(disruptions[0].targetComponentId);
     const sims = await api.listSimulations(activeEnvId);
     setHistory(sims);
     setActiveScreen("workspace");
@@ -265,7 +265,10 @@ export default function App() {
     }
     const result = await api.runSimulation(activeEnvId, {
       scenarioName: `${baseline.scenarioName} — With Interventions`,
-      disruption: baseline.disruption,
+      disruptions:
+        baseline.disruptions.length > 0
+          ? baseline.disruptions
+          : [baseline.disruption],
       interventions,
       save: true,
       baselineSimulationId: baseline.simulationId ?? null,
@@ -346,6 +349,7 @@ export default function App() {
     criticality: number;
     capacityLabel: string;
     backupCapacity: number;
+    recoveryHoursBase: number;
     location: Location3D;
   }) => {
     if (!activeEnvId) return;
@@ -366,6 +370,7 @@ export default function App() {
       criticality: number;
       capacityLabel: string;
       backupCapacity: number;
+      recoveryHoursBase: number;
       location: Location3D;
     }
   ) => {
