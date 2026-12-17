@@ -1,4 +1,4 @@
-import { Line } from "@react-three/drei";
+import { QuadraticBezierLine } from "@react-three/drei";
 import type { DependencyLink, InfrastructureComponent } from "../types/lde";
 import { STATUS_HEX } from "./materials";
 
@@ -10,8 +10,7 @@ interface DependencyOverlay3DProps {
 }
 
 /**
- * Draws clean, restrained architectural leader arcs between dependent components.
- * When showAll is false, only links connected to the selected component are shown.
+ * Draws smooth architectural Bezier leader arcs between dependent components.
  */
 export function DependencyOverlay3D({
   components,
@@ -36,15 +35,16 @@ export function DependencyOverlay3D({
 
         const start: [number, number, number] = [
           src.location.x,
-          src.location.height + 0.6,
+          src.location.height + 0.5,
           src.location.z,
         ];
         const end: [number, number, number] = [
           dst.location.x,
-          dst.location.height + 0.6,
+          dst.location.height + 0.5,
           dst.location.z,
         ];
-        const midY = Math.max(start[1], end[1]) + 2.4;
+        const span = Math.hypot(end[0] - start[0], end[2] - start[2]);
+        const midY = Math.max(start[1], end[1]) + Math.min(6.0, 2.0 + span * 0.12);
         const mid: [number, number, number] = [
           (start[0] + end[0]) / 2,
           midY,
@@ -58,14 +58,16 @@ export function DependencyOverlay3D({
             ? STATUS_HEX[src.status]
             : isHighlighted
               ? "#eae6df"
-              : "#8d9299";
+              : "#9ca3ac";
 
         return (
-          <Line
+          <QuadraticBezierLine
             key={dep.id}
-            points={[start, mid, end]}
+            start={start}
+            end={end}
+            mid={mid}
             color={lineColor}
-            lineWidth={isHighlighted ? 2.0 : 1.1}
+            lineWidth={isHighlighted ? 2.2 : 1.15}
             transparent
             opacity={isHighlighted ? 0.92 : 0.45}
           />

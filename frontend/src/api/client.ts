@@ -193,6 +193,16 @@ export async function seedSyntheticCampus(): Promise<EnvironmentSummary> {
   return mapEnvironment(row);
 }
 
+export async function seedEnvironmentPreset(
+  preset: EnvironmentType
+): Promise<EnvironmentSummary> {
+  const row = await requestJson<ApiEnvironment>(
+    `/api/environments/seed/${preset}`,
+    { method: "POST" }
+  );
+  return mapEnvironment(row);
+}
+
 export async function listComponents(
   envId: string
 ): Promise<InfrastructureComponent[]> {

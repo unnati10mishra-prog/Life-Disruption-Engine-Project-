@@ -10,8 +10,9 @@ export function ImpactPage({ simulation, onNavigate }: ImpactPageProps) {
     return (
       <div className="lde-page-wide">
         <div className="lde-panel-box" style={{ maxWidth: "680px" }}>
+          <div className="lde-page-eyebrow">FR-06 · Impact Analysis</div>
           <h1 style={{ margin: "0 0 8px 0", fontSize: "18px" }}>
-            Impact Analysis (FR-06)
+            No Active Simulation Run
           </h1>
           <p
             style={{
@@ -41,7 +42,10 @@ export function ImpactPage({ simulation, onNavigate }: ImpactPageProps) {
     <div className="lde-page-wide">
       <div className="lde-page-header">
         <div>
-          <h1 style={{ margin: 0, fontSize: "18px", fontWeight: 600 }}>
+          <div className="lde-page-eyebrow">
+            FR-06 · Transparent Rule Audit · Engine {simulation.ruleVersion}
+          </div>
+          <h1 style={{ margin: 0, fontSize: "20px", fontWeight: 600 }}>
             Impact Analysis — {simulation.scenarioName}
           </h1>
           <p
@@ -51,7 +55,7 @@ export function ImpactPage({ simulation, onNavigate }: ImpactPageProps) {
               color: "var(--text-warm-grey)",
             }}
           >
-            Rule engine {simulation.ruleVersion} · {simulation.disclaimer}
+            {simulation.disclaimer}
           </p>
         </div>
 
@@ -60,7 +64,7 @@ export function ImpactPage({ simulation, onNavigate }: ImpactPageProps) {
           className="lde-btn"
           onClick={() => onNavigate("workspace")}
         >
-          Return to 3D Workspace
+          Return to 3D Twin
         </button>
       </div>
 
@@ -74,11 +78,13 @@ export function ImpactPage({ simulation, onNavigate }: ImpactPageProps) {
         <MetricCard
           label="Overall Impact Score"
           value={`${s.overallImpactScore.toFixed(1)}% (${s.severityBand})`}
+          accent="var(--status-warning)"
         />
         <MetricCard
-          label="Total Affected"
+          label="Total Affected Assets"
           value={`${s.totalAffectedCount} / ${s.totalComponents}`}
           sub={`Initial ${s.initiallyDisruptedCount} · Direct ${s.directlyAffectedCount} · Indirect ${s.indirectlyAffectedCount}`}
+          accent="var(--status-disrupted)"
         />
         <MetricCard
           label="Critical Services (Crit ≥ 4)"
@@ -88,11 +94,13 @@ export function ImpactPage({ simulation, onNavigate }: ImpactPageProps) {
               ? s.criticalServicesAffected.join(", ")
               : "None degraded below 85%"
           }
+          accent="var(--accent-brass)"
         />
         <MetricCard
           label="Mitigated Components"
           value={`${s.mitigatedCount}`}
           sub="Buffered by active interventions"
+          accent="var(--status-recovered)"
         />
       </div>
 
@@ -105,8 +113,9 @@ export function ImpactPage({ simulation, onNavigate }: ImpactPageProps) {
             fontFamily: "var(--font-mono)",
             fontSize: "12px",
             color: "var(--text-ivory)",
-            backgroundColor: "var(--bg-navy-grey)",
-            border: "1px solid var(--border-subtle)",
+            backgroundColor: "var(--bg-obsidian)",
+            border: "1px solid var(--border-strong)",
+            borderLeft: "3px solid var(--accent-brass)",
             padding: "10px 12px",
             marginBottom: "10px",
           }}
@@ -209,26 +218,28 @@ function MetricCard({
   label,
   value,
   sub,
+  accent,
 }: {
   label: string;
   value: string;
   sub?: string;
+  accent: string;
 }) {
   return (
-    <div className="lde-panel-box" style={{ padding: "12px 14px" }}>
+    <div className="lde-kpi-card" style={{ borderTopColor: accent }}>
       <div
         style={{
           fontSize: "10px",
           color: "var(--text-stone-grey)",
           textTransform: "uppercase",
-          letterSpacing: "0.06em",
+          letterSpacing: "0.07em",
         }}
       >
         {label}
       </div>
       <div
         style={{
-          fontSize: "15px",
+          fontSize: "16px",
           fontFamily: "var(--font-mono)",
           color: "var(--text-ivory)",
           marginTop: "6px",
@@ -241,7 +252,7 @@ function MetricCard({
           style={{
             fontSize: "11px",
             color: "var(--text-warm-grey)",
-            marginTop: "4px",
+            marginTop: "5px",
           }}
         >
           {sub}

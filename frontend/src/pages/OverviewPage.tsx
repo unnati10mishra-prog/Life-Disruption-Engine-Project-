@@ -21,18 +21,21 @@ export function OverviewPage({
     <div className="lde-page-wide">
       <div className="lde-page-header">
         <div>
-          <h1 style={{ margin: 0, fontSize: "19px", fontWeight: 600 }}>
-            Life Disruption Engine — Environment Overview
+          <div className="lde-page-eyebrow">
+            Architectural Digital Twin · Decision-Support Platform
+          </div>
+          <h1 style={{ margin: 0, fontSize: "21px", fontWeight: 600 }}>
+            Life Disruption Engine — Command Overview
           </h1>
           <p
             style={{
-              margin: "4px 0 0 0",
+              margin: "5px 0 0 0",
               fontSize: "12.5px",
               color: "var(--text-warm-grey)",
             }}
           >
-            Multi-environment architectural digital twin for modeling
-            infrastructure dependencies and hypothetical cascading disruptions.
+            Model interconnected infrastructure, simulate transparent cascading
+            disruptions, and evaluate mitigation interventions.
           </p>
         </div>
 
@@ -49,7 +52,7 @@ export function OverviewPage({
             className="lde-btn"
             onClick={() => onNavigate("workspace")}
           >
-            Open 3D Workspace
+            Open 3D Twin Workspace
           </button>
         </div>
       </div>
@@ -64,37 +67,50 @@ export function OverviewPage({
         >
           <StatCard label="Active Environment" value={activeEnvironment.name} />
           <StatCard
-            label="Environment Type"
-            value={activeEnvironment.environmentType.replace("_", " ")}
+            label="Domain Archetype"
+            value={activeEnvironment.environmentType.replace("_", " ").toUpperCase()}
           />
           <StatCard
-            label="Infrastructure Assets"
-            value={`${componentCount} persisted`}
+            label="Persisted Assets"
+            value={`${componentCount} components`}
           />
           <StatCard
-            label="Dependency Links"
-            value={`${dependencyCount} directed`}
+            label="Network Edges"
+            value={`${dependencyCount} dependencies`}
           />
         </div>
       )}
 
       <div className="lde-panel-box">
-        <h2
-          className="lde-panel-title"
-          style={{ marginBottom: "12px" }}
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            marginBottom: "12px",
+          }}
         >
-          Available Environments ({environments.length})
-        </h2>
+          <h2 className="lde-panel-title">
+            Modeled Environments ({environments.length})
+          </h2>
+          <button
+            type="button"
+            className="lde-btn-ghost"
+            onClick={() => onNavigate("disruption")}
+          >
+            Configure Disruption Scenario →
+          </button>
+        </div>
 
         <table className="lde-table">
           <thead>
             <tr>
               <th>Environment</th>
               <th>Type</th>
-              <th>Data Label</th>
+              <th>Classification</th>
               <th>Assets</th>
               <th>Links</th>
-              <th>Actions</th>
+              <th>Action</th>
             </tr>
           </thead>
           <tbody>
@@ -115,8 +131,14 @@ export function OverviewPage({
                 <td style={{ fontFamily: "var(--font-mono)", fontSize: "11px" }}>
                   {env.environmentType}
                 </td>
-                <td style={{ fontFamily: "var(--font-mono)", fontSize: "11px" }}>
-                  {env.isSyntheticSample ? "SYNTHETIC / HYPOTHETICAL" : "CUSTOM"}
+                <td
+                  style={{
+                    fontFamily: "var(--font-mono)",
+                    fontSize: "10.5px",
+                    color: "var(--accent-brass)",
+                  }}
+                >
+                  {env.isSyntheticSample ? "SYNTHETIC SAMPLE" : "CUSTOM"}
                 </td>
                 <td style={{ fontFamily: "var(--font-mono)" }}>
                   {env.componentCount ?? 0}
@@ -133,7 +155,7 @@ export function OverviewPage({
                       onNavigate("workspace");
                     }}
                   >
-                    Open Twin
+                    Launch Twin
                   </button>
                 </td>
               </tr>
@@ -147,20 +169,20 @@ export function OverviewPage({
 
 function StatCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="lde-panel-box" style={{ padding: "12px 14px" }}>
+    <div className="lde-kpi-card">
       <div
         style={{
           fontSize: "10px",
           color: "var(--text-stone-grey)",
           textTransform: "uppercase",
-          letterSpacing: "0.06em",
+          letterSpacing: "0.07em",
         }}
       >
         {label}
       </div>
       <div
         style={{
-          fontSize: "13.5px",
+          fontSize: "14px",
           fontFamily: "var(--font-mono)",
           color: "var(--text-ivory)",
           marginTop: "6px",

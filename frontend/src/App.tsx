@@ -32,6 +32,7 @@ import {
   CampusScene3D,
   type CameraPreset,
 } from "./scene3d/CampusScene3D";
+import { CompassBadge } from "./components/icons/ArchIcons";
 
 export default function App() {
   const [activeScreen, setActiveScreen] = useState<ScreenId>("workspace");
@@ -51,6 +52,7 @@ export default function App() {
   const [activeSimulation, setActiveSimulation] =
     useState<SimulationResult | null>(null);
   const [activeStepIndex, setActiveStepIndex] = useState<number>(0);
+  const [isPlayingCascade, setIsPlayingCascade] = useState<boolean>(false);
 
   // 3D viewport controls
   const [showLabels, setShowLabels] = useState(false);
@@ -83,8 +85,19 @@ export default function App() {
     setComponents(comps);
     setDependencies(deps);
     setHistory(sims);
+
+    // Default initial selection to the most connected upstream hub (e.g., PWR-01)
+    const outCounts = new Map<string, number>();
+    for (const d of deps) {
+      outCounts.set(d.sourceId, (outCounts.get(d.sourceId) ?? 0) + 1);
+    }
+    const primaryHub =
+      [...comps].sort(
+        (a, b) => (outCounts.get(b.id) ?? 0) - (outCounts.get(a.id) ?? 0)
+      )[0] ?? comps[0];
+
     setSelectedId((prev) =>
-      prev && comps.some((c) => c.id === prev) ? prev : (comps[0]?.id ?? null)
+      prev && comps.some((c) => c.id === prev) ? prev : (primaryHub?.id ?? null)
     );
   }, []);
 
@@ -119,6 +132,7 @@ export default function App() {
   useEffect(() => {
     setActiveSimulation(null);
     setActiveStepIndex(0);
+    setIsPlayingCascade(false);
     if (!activeEnvId) {
       setComponents([]);
       setDependencies([]);
@@ -132,6 +146,34 @@ export default function App() {
       );
     });
   }, [activeEnvId, loadEnvironmentAssets]);
+
+  // Auto-playback timer for cascading simulation steps
+  useEffect(() => {
+    if (!isPlayingCascade || !activeSimulation) return;
+    const stepCount = activeSimulation.steps.length;
+    if (stepCount <= 1) {
+      setIsPlayingCascade(false);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setActiveStepIndex((prev) => {
+        if (prev + 1 >= stepCount) {
+          setIsPlayingCascade(false);
+          return prev;
+        }
+        return prev + 1;
+      });
+    }, 1250);
+    return () => window.clearInterval(timer);
+  }, [isPlayingCascade, activeSimulation]);
+
+  const handleTogglePlayCascade = () => {
+    if (!activeSimulation) return;
+    if (!isPlayingCascade && activeStepIndex >= activeSimulation.steps.length - 1) {
+      setActiveStepIndex(0);
+    }
+    setIsPlayingCascade((v) => !v);
+  };
 
   const activeEnvironment = useMemo(
     () => environments.find((e) => e.id === activeEnvId) ?? null,
@@ -185,6 +227,7 @@ export default function App() {
   };
 
   const handleClearSimulation = () => {
+    setIsPlayingCascade(false);
     setActiveSimulation(null);
     setActiveStepIndex(0);
     if (activeEnvId) {
@@ -205,7 +248,8 @@ export default function App() {
       save: true,
     });
     setActiveSimulation(result);
-    setActiveStepIndex(result.steps.length - 1);
+    setActiveStepIndex(0);
+    setIsPlayingCascade(result.steps.length > 1);
     setSelectedId(disruption.targetComponentId);
     const sims = await api.listSimulations(activeEnvId);
     setHistory(sims);
@@ -288,8 +332,8 @@ export default function App() {
     await loadEnvironments(activeEnvId === id ? null : activeEnvId);
   };
 
-  const handleSeedCampus = async () => {
-    const seeded = await api.seedSyntheticCampus();
+  const handleSeedPreset = async (preset: EnvironmentType) => {
+    const seeded = await api.seedEnvironmentPreset(preset);
     await loadEnvironments(seeded.id);
     setActiveScreen("workspace");
   };
@@ -399,6 +443,7 @@ export default function App() {
             <main className="lde-viewport-center">
               <div className="lde-hud-overlay-top">
                 <div className="lde-hud-group">
+                  <CompassBadge />
                   <button
                     type="button"
                     className="lde-btn-ghost"
@@ -487,6 +532,56 @@ export default function App() {
                   <span className="status-dot status-recovered" /> Mitigated
                 </span>
               </div>
+
+              {activeSimulation && (
+                <div className="lde-hud-scenario-card">
+                  <div
+                    style={{
+                      fontFamily: "var(--font-mono)",
+                      fontSize: "10px",
+                      color: "var(--accent-brass)",
+                      letterSpacing: "0.06em",
+                    }}
+                  >
+                    ACTIVE SIMULATION · STEP {activeStepIndex}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: "12.5px",
+                      fontWeight: 600,
+                      margin: "3px 0 6px 0",
+                    }}
+                  >
+                    {activeSimulation.scenarioName}
+                  </div>
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      fontFamily: "var(--font-mono)",
+                      fontSize: "11px",
+                      color: "var(--text-warm-grey)",
+                    }}
+                  >
+                    <span>
+                      Impact:{" "}
+                      <strong style={{ color: "var(--text-ivory)" }}>
+                        {activeSimulation.impactSummary.overallImpactScore.toFixed(
+                          1
+                        )}
+                        %
+                      </strong>
+                    </span>
+                    <span>
+                      Affected:{" "}
+                      <strong style={{ color: "var(--text-ivory)" }}>
+                        {activeSimulation.impactSummary.totalAffectedCount}/
+                        {activeSimulation.impactSummary.totalComponents}
+                      </strong>
+                    </span>
+                  </div>
+                </div>
+              )}
             </main>
 
             <RightInspector
@@ -505,7 +600,12 @@ export default function App() {
             totalCount={displayedComponents.length}
             simulation={activeSimulation}
             activeStepIndex={activeStepIndex}
-            onSelectStep={setActiveStepIndex}
+            isPlayingCascade={isPlayingCascade}
+            onTogglePlayCascade={handleTogglePlayCascade}
+            onSelectStep={(idx) => {
+              setIsPlayingCascade(false);
+              setActiveStepIndex(idx);
+            }}
             onClearSimulation={handleClearSimulation}
             onOpenDisruption={() => setActiveScreen("disruption")}
             onOpenImpact={() => setActiveScreen("impact")}
@@ -531,7 +631,7 @@ export default function App() {
           onCreateEnvironment={handleCreateEnvironment}
           onUpdateEnvironment={handleUpdateEnvironment}
           onDeleteEnvironment={handleDeleteEnvironment}
-          onSeedCampus={handleSeedCampus}
+          onSeedPreset={handleSeedPreset}
         />
       ) : activeScreen === "infrastructure" ? (
         <InfrastructurePage

@@ -6,18 +6,23 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import components, dependencies, environments, simulations
 from app.core.config import settings
-from app.core.database import SessionLocal, check_database_connection, init_db
+from app.core.database import (
+    SessionLocal,
+    check_database_connection,
+    init_db,
+    is_sqlite,
+)
 from app.models.infrastructure import Environment
-from app.seeds.campus_seed import seed_synthetic_campus
+from app.seeds.presets import seed_all_presets
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    """Initialize DB schema and seed a clearly labelled synthetic sample if empty."""
+    """Initialize DB schema and seed clearly labelled synthetic environments if empty."""
     init_db()
     with SessionLocal() as db:
         if db.query(Environment).count() == 0:
-            seed_synthetic_campus(db)
+            seed_all_presets(db)
     yield
 
 
@@ -54,7 +59,5 @@ def read_health() -> dict[str, object]:
         "service": "lde-backend",
         "version": settings.app_version,
         "database_connected": db_ok,
-        "database_dialect": (
-            "sqlite" if settings.database_url.startswith("sqlite") else "postgresql"
-        ),
+        "database_dialect": "sqlite" if is_sqlite else "postgresql",
     }

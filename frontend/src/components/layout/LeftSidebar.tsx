@@ -2,6 +2,8 @@ import type {
   InfrastructureCategory,
   InfrastructureComponent,
 } from "../../types/lde";
+import { STATUS_HEX } from "../../scene3d/materials";
+import { CategoryIcon } from "../icons/ArchIcons";
 
 interface LeftSidebarProps {
   components: InfrastructureComponent[];
@@ -48,12 +50,12 @@ export function LeftSidebar({
   return (
     <aside className="lde-sidebar-left">
       <div className="lde-panel-header">
-        <h2 className="lde-panel-title">Environment Explorer</h2>
+        <h2 className="lde-panel-title">Asset Explorer</h2>
         <span
           style={{
             fontFamily: "var(--font-mono)",
             fontSize: "11px",
-            color: "var(--text-stone-grey)",
+            color: "var(--text-warm-grey)",
           }}
         >
           {filtered.length}/{components.length}
@@ -69,7 +71,7 @@ export function LeftSidebar({
         <input
           type="text"
           className="lde-input"
-          placeholder="Search code or component..."
+          placeholder="Filter by code or asset name..."
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
         />
@@ -79,7 +81,7 @@ export function LeftSidebar({
             display: "flex",
             flexWrap: "wrap",
             gap: "4px",
-            marginTop: "8px",
+            marginTop: "9px",
           }}
         >
           {CATEGORIES.map((cat) => (
@@ -87,18 +89,7 @@ export function LeftSidebar({
               key={cat.id}
               type="button"
               className={`lde-btn-ghost ${activeCategory === cat.id ? "is-active" : ""}`}
-              style={{
-                fontSize: "10px",
-                padding: "3px 6px",
-                color:
-                  activeCategory === cat.id
-                    ? "var(--text-ivory)"
-                    : "var(--text-stone-grey)",
-                backgroundColor:
-                  activeCategory === cat.id
-                    ? "var(--surface-elevated)"
-                    : "transparent",
-              }}
+              style={{ fontSize: "10px", padding: "3px 7px" }}
               onClick={() => onCategoryChange(cat.id)}
             >
               {cat.label}
@@ -108,40 +99,87 @@ export function LeftSidebar({
       </div>
 
       <div className="lde-panel-scroll">
-        {filtered.map((comp) => (
-          <button
-            key={comp.id}
-            type="button"
-            className={`lde-comp-item ${selectedId === comp.id ? "is-selected" : ""}`}
-            onClick={() => onSelectComponent(comp.id)}
-          >
-            <div style={{ minWidth: 0 }}>
-              <div
-                style={{
-                  fontSize: "12px",
-                  fontWeight: 500,
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {comp.name}
+        {filtered.map((comp) => {
+          const pct = Math.round(comp.operationalLevel * 100);
+          return (
+            <button
+              key={comp.id}
+              type="button"
+              className={`lde-comp-item ${selectedId === comp.id ? "is-selected" : ""}`}
+              onClick={() => onSelectComponent(comp.id)}
+            >
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "7px",
+                    color: "var(--text-ivory)",
+                  }}
+                >
+                  <span style={{ color: "var(--accent-brass)", display: "inline-flex" }}>
+                    <CategoryIcon category={comp.category} size={13} />
+                  </span>
+                  <span
+                    style={{
+                      fontSize: "12px",
+                      fontWeight: 500,
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {comp.name}
+                  </span>
+                </div>
+
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    marginTop: "5px",
+                    gap: "8px",
+                  }}
+                >
+                  <span
+                    style={{
+                      fontSize: "10px",
+                      fontFamily: "var(--font-mono)",
+                      color: "var(--text-stone-grey)",
+                    }}
+                  >
+                    {comp.code} · {pct}%
+                  </span>
+
+                  {/* 5-pip criticality bar */}
+                  <span
+                    className="lde-pips"
+                    title={`Criticality ${comp.criticality} / 5`}
+                  >
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <span
+                        key={n}
+                        className={`lde-pip ${n <= comp.criticality ? "is-filled" : ""}`}
+                      />
+                    ))}
+                  </span>
+                </div>
+
+                <div className="lde-meter-track" style={{ marginTop: "5px" }}>
+                  <div
+                    className="lde-meter-fill"
+                    style={{
+                      width: `${pct}%`,
+                      backgroundColor: STATUS_HEX[comp.status],
+                    }}
+                  />
+                </div>
               </div>
-              <div
-                style={{
-                  fontSize: "10px",
-                  fontFamily: "var(--font-mono)",
-                  color: "var(--text-stone-grey)",
-                  marginTop: "2px",
-                }}
-              >
-                {comp.code} · {comp.category.toUpperCase()} · Crit{" "}
-                {comp.criticality}/5
-              </div>
-            </div>
-            <span className={`status-dot status-${comp.status}`} />
-          </button>
-        ))}
+              <span className={`status-dot status-${comp.status}`} />
+            </button>
+          );
+        })}
 
         {filtered.length === 0 && (
           <p

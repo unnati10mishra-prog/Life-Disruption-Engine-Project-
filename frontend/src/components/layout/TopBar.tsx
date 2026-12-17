@@ -1,4 +1,5 @@
 import type { EnvironmentSummary, ScreenId } from "../../types/lde";
+import { BrandEmblem } from "../icons/ArchIcons";
 
 interface TopBarProps {
   environments: EnvironmentSummary[];
@@ -11,12 +12,12 @@ interface TopBarProps {
 
 const NAV_ITEMS: { id: ScreenId; label: string }[] = [
   { id: "overview", label: "Overview" },
-  { id: "workspace", label: "3D Workspace" },
+  { id: "workspace", label: "3D Twin" },
   { id: "environments", label: "Environments" },
-  { id: "infrastructure", label: "Infrastructure" },
-  { id: "dependencies", label: "Dependencies" },
+  { id: "infrastructure", label: "Assets" },
+  { id: "dependencies", label: "Network" },
   { id: "disruption", label: "Disruption" },
-  { id: "simulation", label: "Simulation" },
+  { id: "simulation", label: "Cascade" },
   { id: "impact", label: "Impact" },
   { id: "comparison", label: "Compare" },
   { id: "history", label: "History" },
@@ -33,7 +34,7 @@ export function TopBar({
   return (
     <header className="lde-topbar">
       <div className="lde-brand">
-        <span className="lde-brand-mark" aria-hidden="true" />
+        <BrandEmblem />
         <span className="lde-brand-title">LDE</span>
         <select
           aria-label="Active environment"
@@ -67,9 +68,7 @@ export function TopBar({
       </nav>
 
       <div className="lde-topbar-meta">
-        <span className="lde-sim-pill">
-          HYPOTHETICAL SIMULATION — SYNTHETIC DATA
-        </span>
+        <span className="lde-sim-pill">HYPOTHETICAL TWIN · SYNTHETIC</span>
         <span className="lde-health-badge" title="FastAPI backend status">
           <span
             className={`status-dot ${
@@ -81,10 +80,10 @@ export function TopBar({
             }`}
           />
           {backendHealthy === true
-            ? "API OK"
+            ? "ENGINE ONLINE"
             : backendHealthy === false
               ? "API OFFLINE"
-              : "API..."}
+              : "CONNECTING..."}
         </span>
       </div>
     </header>

@@ -155,3 +155,31 @@ def test_seed_synthetic_campus_endpoint(test_client: TestClient) -> None:
     assert body["is_synthetic"] is True
     assert body["component_count"] == 10
     assert body["dependency_count"] == 14
+
+
+def test_seed_multiple_environment_presets(test_client: TestClient) -> None:
+    """Verify Hospital, City District, and Industrial presets seed cleanly and simulate."""
+    for preset, min_comps in [("hospital", 8), ("city", 9), ("industrial", 7)]:
+        res = test_client.post(f"/api/environments/seed/{preset}")
+        assert res.status_code == 201
+        env = res.json()
+        assert env["environment_type"] == preset
+        assert env["is_synthetic"] is True
+        assert env["component_count"] >= min_comps
+        assert env["dependency_count"] >= 9
+
+        comps = test_client.get(f"/api/environments/{env['id']}/components").json()
+        sim = test_client.post(
+            f"/api/environments/{env['id']}/simulate",
+            json={
+                "scenario_name": f"{preset} preset smoke",
+                "disruption": {
+                    "name": "Primary Feeder Fault",
+                    "target_component_id": comps[0]["id"],
+                    "disruption_type": "power_outage",
+                    "severity": 0.85,
+                },
+                "save": False,
+            },
+        )
+        assert sim.status_code == 200

@@ -101,6 +101,58 @@ This log records architectural decisions, implementation phases, verification ch
 - **Final Verification (after all edits)**:
   - `pytest -v` in `backend/`: `9 passed` (`5.83s`) — covers `/api/health`, environment/component/dependency CRUD & cascades, campus seed, hand-calculated chain math, soft dependencies, Noisy-OR + interventions, cycle termination, and simulation history persistence/reopening.
   - `npm.cmd --prefix frontend run build`: `tsc -b && vite build` passed with zero TypeScript errors (`670 modules transformed`, built in `14.34s`).
+- **Git**: Committed as `5327a59` and pushed Phases 1–7 to `origin/main`.
+
+---
+
+## 2026-12-16 — Post-MVP Upgrade: PostgreSQL & Alembic Readiness (Implemented & Verified)
+- Installed `alembic>=1.14.0,<2.0.0` and `psycopg[binary]>=3.2.0,<4.0.0` in `backend/.venv` and updated `backend/requirements.txt`.
+- Added `normalize_database_url()` (`backend/app/core/config.py`) to auto-convert `postgres://` / `postgresql://` URLs to `postgresql+psycopg://` and updated `database.py` (`pool_pre_ping=True`).
+- Added Alembic configuration (`backend/alembic.ini`, `backend/alembic/env.py`) and initial migration (`backend/alembic/versions/0001_initial_schema.py`) covering all 4 tables.
+- Added idempotent data copy script (`backend/scripts/migrate_sqlite_to_postgres.py`) and updated `README.md` + `backend/.env.example`.
+- **Verification**:
+  - `pytest -v` in `backend/`: `12 passed` (including `test_normalize_database_url_variants`, `test_alembic_initial_migration_creates_expected_tables`, `test_copy_database_records_is_complete_and_idempotent`).
+
+---
+
+## 2026-12-16 — Frontend Upgrade: Realistic Architectural 3D Materials & Campus Environment
+- Upgraded `frontend/src/scene3d/materials.ts` with rich natural architectural materials (terracotta brick, warm sandstone, ivory limestone, cedar timber, slate-blue steel, anodized graphite, bronze mullions, moss turf, travertine plaza, and reflecting water) plus offline procedural `CanvasTexture`s for curtain-wall glass mullions, masonry coursing, and turf variation.
+- Upgraded `CampusGround.tsx` with landscaped grass quads, curbed asphalt roadways with dashed lane markings, travertine courtyard plaza, reflecting water pool, campus streetlamps, and multi-cluster trees.
+- Upgraded `BuildingMesh.tsx` with distinct architectural geometry per archetype (colonade fins & glass skylight on Library, medical cross & triage canopy on Medical Centre, cedar timber balconies on Hostels, ceramic insulators & safety bollards on Substation, lattice water tower, cantilevered glass Transit Hub, and microwave dish on Network/Emergency hubs).
+- Replaced sharp dependency polylines with smooth `QuadraticBezierLine` arcs (`DependencyOverlay3D.tsx`), added an offline atmospheric sky dome and `<Environment>` lightformers (`CampusScene3D.tsx`) for realistic glass/steel reflections.
+- **Verification**:
+  - `npm.cmd --prefix frontend run build`: `tsc -b && vite build` succeeded (`670 modules transformed`, `9.38s`).
+  - Live browser inspection on `http://localhost:5173/`: `0` console/WebGL errors, all API requests `200 OK`.
+
+---
+
+## 2026-12-16 — Frontend Command Centre Overhaul (Typography, HUDs, Meters & Auto-Cascade Playback)
+- Upgraded typography (`Inter` + `JetBrains Mono`), deep layered charcoal/graphite palette, and brushed architectural brass/ivory hairline accents (`index.html`, `tokens.css`, `workspace.css`).
+- Added custom minimalist 1.5px vector icons (`frontend/src/components/icons/ArchIcons.tsx`).
+- Enhanced `TopBar.tsx`, `LeftSidebar.tsx` (5-pip criticality & health meters), `RightInspector.tsx` (operational & backup gauges + dependency strength bars), and `BottomBar.tsx` (**Play/Pause Cascade** step animation).
+- Added pulsing disruption ground ring + rooftop solar panels in `BuildingMesh.tsx`, connecting pedestrian walkways in `CampusGround.tsx`, and a floating active-simulation HUD card + compass badge in `App.tsx`.
+- Fixed TopBar selector spacing and defaulted initial asset selection to the highest-connectivity upstream hub (`PWR-01`).
+- **Verification**:
+  - `npm.cmd --prefix frontend run build`: `tsc -b && vite build` succeeded (`671 modules transformed`, `10.82s`).
+  - Live browser inspection on `http://localhost:5173/`: `0` console/network errors across 50 requests including live simulation run.
+
+---
+
+## 2026-12-16 — Multi-Environment Presets (Hospital, City District, Industrial Zone)
+- Refactored synthetic seeding into `backend/app/seeds/presets.py` with 4 complete, clearly labelled synthetic environments:
+  - `university_campus` (10 assets, 14 links)
+  - `hospital` (8 assets, 12 links)
+  - `city` (9 assets, 12 links)
+  - `industrial` (7 assets, 9 links)
+- Added `POST /api/environments/seed/{preset}` in `backend/app/api/environments.py` and seeded all 4 presets on empty DB startup (`backend/app/main.py`).
+- Upgraded `EnvironmentsPage.tsx` with 1-click preset generation cards for all 4 domains.
+- **Verification**:
+  - `pytest -v` in `backend/`: `13 passed` (`4.28s`), including `test_seed_multiple_environment_presets`.
+  - `npm.cmd --prefix frontend run build`: `tsc -b && vite build` succeeded (`671 modules transformed`, `9.46s`).
+
+
+
+
 
 
 

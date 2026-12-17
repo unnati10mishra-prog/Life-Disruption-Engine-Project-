@@ -85,6 +85,18 @@ npm.cmd run build
 
 ## Switching to PostgreSQL for Deployment
 
-1. Provision a PostgreSQL database and install `psycopg[binary]` inside `backend/.venv`.
-2. Copy `backend/.env.example` to `backend/.env` and set `DATABASE_URL=postgresql+psycopg://user:password@host:5432/lde_db`.
-3. Run `uvicorn app.main:app` — SQLAlchemy automatically initializes the schema on startup.
+1. Install PostgreSQL locally (Windows installer: https://www.postgresql.org/download/windows/) or create a managed PostgreSQL database, and create an empty database named `lde_db`.
+2. Copy `backend/.env.example` to `backend/.env` and set `DATABASE_URL`:
+   ```env
+   DATABASE_URL=postgresql+psycopg://postgres:YOUR_PASSWORD@localhost:5432/lde_db
+   ```
+   *(Standard `postgresql://...` or `postgres://...` URLs are also normalized automatically to `postgresql+psycopg://`.)*
+3. Apply Alembic database migrations from `backend/`:
+   ```powershell
+   .\.venv\Scripts\alembic.exe upgrade head
+   ```
+4. *(Optional)* Copy existing local SQLite data (`lde_dev.db`) into PostgreSQL:
+   ```powershell
+   .\.venv\Scripts\python.exe -m scripts.migrate_sqlite_to_postgres --target "postgresql+psycopg://postgres:YOUR_PASSWORD@localhost:5432/lde_db"
+   ```
+5. Restart `uvicorn app.main:app` and verify `http://127.0.0.1:8000/api/health` shows `"database_dialect": "postgresql"` and `"database_connected": true`.

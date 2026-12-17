@@ -3,6 +3,21 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+def normalize_database_url(url: str) -> str:
+    """
+    Normalize PostgreSQL connection strings to use the installed psycopg v3 driver.
+
+    Example: 'postgresql://...' or 'postgres://...' -> 'postgresql+psycopg://...'.
+    SQLite URLs and explicit '+driver' URLs are returned unchanged.
+    """
+    trimmed = url.strip()
+    if trimmed.startswith("postgres://"):
+        return "postgresql+psycopg://" + trimmed[len("postgres://") :]
+    if trimmed.startswith("postgresql://"):
+        return "postgresql+psycopg://" + trimmed[len("postgresql://") :]
+    return trimmed
+
+
 class Settings(BaseSettings):
     """Central configuration for the LDE backend API."""
 
@@ -19,6 +34,11 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
     )
+
+    @property
+    def effective_database_url(self) -> str:
+        """Return database_url normalized for SQLAlchemy."""
+        return normalize_database_url(self.database_url)
 
 
 settings = Settings()

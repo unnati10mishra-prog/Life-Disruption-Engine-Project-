@@ -16,8 +16,35 @@ interface EnvironmentsPageProps {
     input: { name: string; description: string; environmentType: EnvironmentType }
   ) => Promise<void>;
   onDeleteEnvironment: (id: string) => Promise<void>;
-  onSeedCampus: () => Promise<void>;
+  onSeedPreset: (preset: EnvironmentType) => Promise<void>;
 }
+
+const PRESET_SAMPLES: {
+  preset: EnvironmentType;
+  label: string;
+  summary: string;
+}[] = [
+  {
+    preset: "university_campus",
+    label: "+ University Campus",
+    summary: "10 assets · 14 links",
+  },
+  {
+    preset: "hospital",
+    label: "+ Hospital Complex",
+    summary: "8 assets · 12 links",
+  },
+  {
+    preset: "city",
+    label: "+ City District",
+    summary: "9 assets · 12 links",
+  },
+  {
+    preset: "industrial",
+    label: "+ Industrial Zone",
+    summary: "7 assets · 9 links",
+  },
+];
 
 export function EnvironmentsPage({
   environments,
@@ -26,7 +53,7 @@ export function EnvironmentsPage({
   onCreateEnvironment,
   onUpdateEnvironment,
   onDeleteEnvironment,
-  onSeedCampus,
+  onSeedPreset,
 }: EnvironmentsPageProps) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState("");
@@ -75,8 +102,11 @@ export function EnvironmentsPage({
     <div className="lde-page-wide">
       <div className="lde-page-header">
         <div>
-          <h1 style={{ margin: 0, fontSize: "18px", fontWeight: 600 }}>
-            Environment Management (FR-01)
+          <div className="lde-page-eyebrow">
+            FR-01 · Multi-Environment Digital Twin Registry
+          </div>
+          <h1 style={{ margin: 0, fontSize: "20px", fontWeight: 600 }}>
+            Environment Management
           </h1>
           <p
             style={{
@@ -85,28 +115,85 @@ export function EnvironmentsPage({
               color: "var(--text-warm-grey)",
             }}
           >
-            Create, edit, open, and remove persisted digital-twin environments.
+            Create custom environments or generate ready-to-simulate synthetic
+            presets across Campus, Hospital, City, and Industrial domains.
           </p>
         </div>
+      </div>
 
-        <button
-          type="button"
-          className="lde-btn"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            setError(null);
-            try {
-              await onSeedCampus();
-            } catch (err: unknown) {
-              setError(err instanceof Error ? err.message : "Seed failed");
-            } finally {
-              setBusy(false);
-            }
+      {/* Synthetic Multi-Environment Preset Generator */}
+      <div className="lde-panel-box">
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            marginBottom: "10px",
           }}
         >
-          + Generate Synthetic Campus Sample
-        </button>
+          <h2 className="lde-panel-title">
+            Generate Synthetic Environment Preset
+          </h2>
+          <span
+            style={{
+              fontSize: "10.5px",
+              fontFamily: "var(--font-mono)",
+              color: "var(--text-stone-grey)",
+            }}
+          >
+            SYNTHETIC / HYPOTHETICAL SAMPLE DATA
+          </span>
+        </div>
+
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
+            gap: "10px",
+          }}
+        >
+          {PRESET_SAMPLES.map((item) => (
+            <button
+              key={item.preset}
+              type="button"
+              className="lde-btn-ghost"
+              disabled={busy}
+              style={{
+                flexDirection: "column",
+                alignItems: "flex-start",
+                padding: "10px 12px",
+                backgroundColor: "var(--bg-obsidian)",
+              }}
+              onClick={async () => {
+                setBusy(true);
+                setError(null);
+                try {
+                  await onSeedPreset(item.preset);
+                } catch (err: unknown) {
+                  setError(
+                    err instanceof Error ? err.message : "Failed to generate preset"
+                  );
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              <span style={{ color: "var(--text-ivory)", fontWeight: 600 }}>
+                {item.label}
+              </span>
+              <span
+                style={{
+                  fontSize: "10px",
+                  fontFamily: "var(--font-mono)",
+                  color: "var(--accent-brass)",
+                  marginTop: "3px",
+                }}
+              >
+                {item.summary}
+              </span>
+            </button>
+          ))}
+        </div>
       </div>
 
       {error && <div className="lde-error-banner">{error}</div>}
@@ -209,7 +296,7 @@ export function EnvironmentsPage({
 
         <form className="lde-panel-box" onSubmit={handleSubmit}>
           <h2 className="lde-panel-title" style={{ marginBottom: "12px" }}>
-            {editingId ? "Edit Environment" : "Create New Environment"}
+            {editingId ? "Edit Environment" : "Create Custom Environment"}
           </h2>
 
           <div className="lde-form-row">
@@ -221,7 +308,7 @@ export function EnvironmentsPage({
               className="lde-input"
               required
               minLength={2}
-              placeholder="e.g., Metro General Hospital"
+              placeholder="e.g., Central Regional Airport"
               value={name}
               onChange={(e) => setName(e.target.value)}
             />

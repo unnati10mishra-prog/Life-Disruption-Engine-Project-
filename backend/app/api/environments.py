@@ -1,6 +1,6 @@
 """CRUD and synthetic-seed endpoints for Environments (FR-01)."""
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -14,9 +14,11 @@ from app.models.infrastructure import (
 from app.schemas.infrastructure import (
     EnvironmentCreate,
     EnvironmentRead,
+    EnvironmentType,
     EnvironmentUpdate,
 )
 from app.seeds.campus_seed import seed_synthetic_campus
+from app.seeds.presets import PRESET_SEEDERS
 
 router = APIRouter(prefix="/environments", tags=["environments"])
 
@@ -77,6 +79,26 @@ def create_synthetic_campus_environment(
 ) -> EnvironmentRead:
     """Generate a clearly labelled synthetic University Campus demonstration environment."""
     env = seed_synthetic_campus(db)
+    return _to_environment_read(db, env)
+
+
+@router.post(
+    "/seed/{preset}",
+    response_model=EnvironmentRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_synthetic_preset_environment(
+    preset: EnvironmentType,
+    db: Session = Depends(get_db),
+) -> EnvironmentRead:
+    """Generate a clearly labelled synthetic preset environment (campus, hospital, city, industrial)."""
+    seeder = PRESET_SEEDERS.get(preset)
+    if seeder is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unsupported environment preset '{preset}'.",
+        )
+    env = seeder(db)
     return _to_environment_read(db, env)
 
 

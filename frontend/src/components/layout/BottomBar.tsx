@@ -2,6 +2,7 @@ import type {
   InfrastructureComponent,
   SimulationResult,
 } from "../../types/lde";
+import { PauseIcon, PlayIcon } from "../icons/ArchIcons";
 
 interface BottomBarProps {
   selectedComponent: InfrastructureComponent | null;
@@ -9,6 +10,8 @@ interface BottomBarProps {
   totalCount: number;
   simulation: SimulationResult | null;
   activeStepIndex: number;
+  isPlayingCascade: boolean;
+  onTogglePlayCascade: () => void;
   onSelectStep: (stepIndex: number) => void;
   onClearSimulation: () => void;
   onOpenDisruption: () => void;
@@ -21,6 +24,8 @@ export function BottomBar({
   totalCount,
   simulation,
   activeStepIndex,
+  isPlayingCascade,
+  onTogglePlayCascade,
   onSelectStep,
   onClearSimulation,
   onOpenDisruption,
@@ -40,8 +45,8 @@ export function BottomBar({
         }}
       >
         <span>
-          SELECTED:{" "}
-          <strong style={{ color: "var(--text-ivory)" }}>
+          ASSET:{" "}
+          <strong style={{ color: "var(--accent-brass)" }}>
             {selectedComponent ? selectedComponent.code : "NONE"}
           </strong>
         </span>
@@ -63,16 +68,16 @@ export function BottomBar({
       <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
         {simulation ? (
           <>
-            <span
-              style={{
-                fontSize: "10.5px",
-                fontFamily: "var(--font-mono)",
-                color: "var(--text-stone-grey)",
-                marginRight: "4px",
-              }}
+            <button
+              type="button"
+              className="lde-btn"
+              onClick={onTogglePlayCascade}
+              title="Animate step-by-step cascade"
             >
-              CASCADE:
-            </span>
+              {isPlayingCascade ? <PauseIcon /> : <PlayIcon />}
+              {isPlayingCascade ? "Pause" : "Play Cascade"}
+            </button>
+
             {simulation.steps.map((step) => (
               <button
                 key={step.stepIndex}
@@ -80,24 +85,15 @@ export function BottomBar({
                 className={`lde-btn-ghost ${
                   activeStepIndex === step.stepIndex ? "is-active" : ""
                 }`}
-                style={{
-                  color:
-                    activeStepIndex === step.stepIndex
-                      ? "var(--text-ivory)"
-                      : "var(--text-stone-grey)",
-                  backgroundColor:
-                    activeStepIndex === step.stepIndex
-                      ? "var(--surface-elevated)"
-                      : "transparent",
-                }}
                 onClick={() => onSelectStep(step.stepIndex)}
               >
                 Step {step.stepIndex}
               </button>
             ))}
+
             <button
               type="button"
-              className="lde-btn"
+              className="lde-btn-ghost"
               onClick={onOpenImpact}
             >
               Impact Report
@@ -117,14 +113,14 @@ export function BottomBar({
               className="lde-btn-ghost"
               onClick={onClearSimulation}
             >
-              Reset View States
+              Reset View
             </button>
             <button
               type="button"
               className="lde-btn"
               onClick={onOpenDisruption}
             >
-              Configure & Run Disruption
+              <PlayIcon /> Configure & Run Disruption
             </button>
           </>
         )}

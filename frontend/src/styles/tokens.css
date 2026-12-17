@@ -1,33 +1,40 @@
 /*
  * LDE Architectural Design Tokens (SRS Section 6.2)
- * Palette: graphite, charcoal, deep navy-grey, stone grey, warm grey, muted ivory.
+ * Palette: deep charcoal, graphite, navy-grey, stone grey, warm grey, muted ivory,
+ * plus subtle brushed architectural brass accents.
  * Status colours: sparse and meaningful only.
  */
 
 :root {
-  --bg-charcoal: #191c20;
-  --bg-graphite: #22262c;
-  --bg-navy-grey: #272d35;
-  --surface-elevated: #2d333b;
+  --bg-obsidian: #13161a;
+  --bg-charcoal: #171b20;
+  --bg-graphite: #1d2228;
+  --bg-navy-grey: #242a32;
+  --surface-elevated: #2b323c;
+  --surface-hover: #323a46;
 
-  --border-subtle: #3a4048;
-  --border-strong: #4d545e;
+  --border-subtle: #2f3640;
+  --border-strong: #454e5c;
 
-  --text-ivory: #eae6df;
-  --text-warm-grey: #b8b2a8;
-  --text-stone-grey: #8d9299;
+  --text-ivory: #ede8df;
+  --text-warm-grey: #bbb4a8;
+  --text-stone-grey: #8b919a;
 
-  /* Meaningful Status Colours (sparse) */
-  --status-normal: #7a8087;
-  --status-warning: #b8873d;
-  --status-disrupted: #a64b44;
-  --status-recovered: #4c7a63;
+  /* Subtle Architectural Accent (brushed brass / limestone) */
+  --accent-brass: #c4ae86;
+  --accent-brass-dim: rgba(196, 174, 134, 0.16);
+
+  /* Meaningful Status Colours (sparse & restrained) */
+  --status-normal: #7d848d;
+  --status-warning: #c28e42;
+  --status-disrupted: #b3524a;
+  --status-recovered: #52846b;
 
   --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
 
-  --radius-sharp: 2px;
-  --radius-subtle: 4px;
+  --radius-sharp: 3px;
+  --radius-subtle: 5px;
 }
 
 * {
@@ -40,8 +47,28 @@ body,
   margin: 0;
   padding: 0;
   height: 100%;
-  background-color: var(--bg-charcoal);
+  background-color: var(--bg-obsidian);
   color: var(--text-ivory);
   font-family: var(--font-sans);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-font-smoothing: antialiased;
+}
+
+/* Custom sleek dark scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-charcoal);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-stone-grey);
 }
