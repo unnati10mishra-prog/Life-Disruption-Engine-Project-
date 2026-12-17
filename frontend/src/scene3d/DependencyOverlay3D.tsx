@@ -18,13 +18,10 @@ export function DependencyOverlay3D({
   selectedId,
   showAll,
 }: DependencyOverlay3DProps) {
-  const byId = new Map(components.map((c) => [c.id, c]));
+  if (!showAll) return null;
 
-  const visibleLinks = dependencies.filter((dep) => {
-    if (showAll) return true;
-    if (!selectedId) return false;
-    return dep.sourceId === selectedId || dep.dependentId === selectedId;
-  });
+  const byId = new Map(components.map((c) => [c.id, c]));
+  const visibleLinks = dependencies;
 
   return (
     <group>
