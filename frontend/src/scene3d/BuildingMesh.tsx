@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { Html } from "@react-three/drei";
+import { Html, TransformControls } from "@react-three/drei";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import type * as THREE from "three";
 import type { BuildingArchetype, InfrastructureComponent } from "../types/lde";
@@ -9,27 +9,51 @@ import {
   getCurtainWallTexture,
   getMasonryTexture,
 } from "./materials";
+import { GlbBuildingModel } from "./GlbBuildingModel";
 
 interface BuildingMeshProps {
   component: InfrastructureComponent;
   isSelected: boolean;
   showLabel: boolean;
+  editLayoutMode?: boolean;
+  transformMode?: "translate" | "rotate";
+  onDraggingChange?: (dragging: boolean) => void;
+  onTransformCommit?: (
+    id: string,
+    x: number,
+    z: number,
+    rotationY: number
+  ) => void;
   onSelect: (id: string) => void;
 }
 
 /**
- * Renders detailed, archetype-specific architectural buildings and utility structures
+ * Renders detailed, archetype-specific architectural buildings (or custom .glb models)
  * with natural brick/limestone/timber/steel/glass materials and soft shadows.
  */
 export function BuildingMesh({
   component,
   isSelected,
   showLabel,
+  editLayoutMode = false,
+  transformMode = "translate",
+  onDraggingChange,
+  onTransformCommit,
   onSelect,
 }: BuildingMeshProps) {
   const [hovered, setHovered] = useState(false);
-  const { x, z, width, depth, height, rotationY = 0, archetype } =
-    component.location;
+  const groupRef = useRef<THREE.Group>(null!);
+  const {
+    x,
+    z,
+    width,
+    depth,
+    height,
+    rotationY = 0,
+    archetype,
+    modelUrl,
+    modelScale = 1,
+  } = component.location;
 
   const statusColor = STATUS_HEX[component.status];
   const isNonNormal = component.status !== "normal";
@@ -42,7 +66,7 @@ export function BuildingMesh({
   const handlePointerOver = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation();
     setHovered(true);
-    document.body.style.cursor = "pointer";
+    document.body.style.cursor = editLayoutMode && isSelected ? "grab" : "pointer";
   };
 
   const handlePointerOut = () => {
@@ -50,8 +74,18 @@ export function BuildingMesh({
     document.body.style.cursor = "default";
   };
 
-  return (
+  const proceduralGeometry = renderArchetypeGeometry({
+    archetype,
+    width,
+    depth,
+    height,
+    statusColor,
+    isNonNormal,
+  });
+
+  const meshGroup = (
     <group
+      ref={groupRef}
       position={[x, 0, z]}
       rotation={[0, rotationY, 0]}
       onClick={handleClick}
@@ -90,14 +124,15 @@ export function BuildingMesh({
         <DisruptedPulseRing radius={Math.max(width, depth) * 0.76} color={statusColor} />
       )}
 
-      {renderArchetypeGeometry({
-        archetype,
-        width,
-        depth,
-        height,
-        statusColor,
-        isNonNormal,
-      })}
+      {modelUrl ? (
+        <GlbBuildingModel
+          modelUrl={modelUrl}
+          scale={modelScale}
+          fallback={proceduralGeometry}
+        />
+      ) : (
+        proceduralGeometry
+      )}
 
       {/* Compact engineering tag */}
       {(showLabel || isSelected || hovered) && (
@@ -138,6 +173,35 @@ export function BuildingMesh({
       )}
     </group>
   );
+
+  if (editLayoutMode && isSelected) {
+    return (
+      <TransformControls
+        object={groupRef}
+        mode={transformMode}
+        showX={transformMode === "translate"}
+        showY={transformMode === "rotate"}
+        showZ={transformMode === "translate"}
+        translationSnap={0.5}
+        rotationSnap={Math.PI / 12}
+        onMouseDown={() => onDraggingChange?.(true)}
+        onMouseUp={() => {
+          onDraggingChange?.(false);
+          if (groupRef.current && onTransformCommit) {
+            const nextX = Math.round(groupRef.current.position.x * 2) / 2;
+            const nextZ = Math.round(groupRef.current.position.z * 2) / 2;
+            const nextRotY =
+              Math.round(groupRef.current.rotation.y * 100) / 100;
+            onTransformCommit(component.id, nextX, nextZ, nextRotY);
+          }
+        }}
+      >
+        {meshGroup}
+      </TransformControls>
+    );
+  }
+
+  return meshGroup;
 }
 
 function renderArchetypeGeometry({

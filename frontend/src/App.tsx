@@ -58,6 +58,10 @@ export default function App() {
   const [showLabels, setShowLabels] = useState(false);
   const [showDependencies, setShowDependencies] = useState(true);
   const [showGrid, setShowGrid] = useState(true);
+  const [editLayoutMode, setEditLayoutMode] = useState(false);
+  const [transformMode, setTransformMode] = useState<"translate" | "rotate">(
+    "translate"
+  );
   const [cameraPresetRequest, setCameraPresetRequest] = useState<{
     preset: CameraPreset;
     nonce: number;
@@ -379,6 +383,32 @@ export default function App() {
     await loadEnvironmentAssets(activeEnvId);
   };
 
+  const handleSaveLocation = async (compId: string, nextLocation: Location3D) => {
+    if (!activeEnvId) return;
+    const updated = await api.updateComponent(activeEnvId, compId, {
+      location: nextLocation,
+    });
+    setComponents((prev) =>
+      prev.map((c) => (c.id === compId ? updated : c))
+    );
+  };
+
+  const handleTransformCommit = (
+    compId: string,
+    x: number,
+    z: number,
+    rotationY: number
+  ) => {
+    const existing = components.find((c) => c.id === compId);
+    if (!existing) return;
+    void handleSaveLocation(compId, {
+      ...existing.location,
+      x,
+      z,
+      rotationY,
+    });
+  };
+
   const handleDeleteComponent = async (compId: string) => {
     if (!activeEnvId) return;
     await api.deleteComponent(activeEnvId, compId);
@@ -509,6 +539,26 @@ export default function App() {
                   >
                     Grid: {showGrid ? "ON" : "OFF"}
                   </button>
+                  <button
+                    type="button"
+                    className={`lde-btn-ghost ${editLayoutMode ? "is-active" : ""}`}
+                    onClick={() => setEditLayoutMode((v) => !v)}
+                  >
+                    Edit 3D Layout: {editLayoutMode ? "ON" : "OFF"}
+                  </button>
+                  {editLayoutMode && (
+                    <button
+                      type="button"
+                      className="lde-btn-ghost is-active"
+                      onClick={() =>
+                        setTransformMode((m) =>
+                          m === "translate" ? "rotate" : "translate"
+                        )
+                      }
+                    >
+                      Gizmo: {transformMode === "translate" ? "Move" : "Rotate"}
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -519,8 +569,11 @@ export default function App() {
                 showLabels={showLabels}
                 showDependencies={showDependencies}
                 showGrid={showGrid}
+                editLayoutMode={editLayoutMode}
+                transformMode={transformMode}
                 cameraPresetRequest={cameraPresetRequest}
                 onSelectComponent={setSelectedId}
+                onTransformCommit={handleTransformCommit}
               />
 
               <div className="lde-hud-legend">
@@ -595,7 +648,9 @@ export default function App() {
               dependencies={dependencies}
               simulationTrace={selectedTrace}
               isSimulationActive={activeSimulation !== null}
+              editLayoutMode={editLayoutMode}
               onPreviewStatusChange={handlePreviewStatusChange}
+              onSaveLocation={handleSaveLocation}
             />
           </div>
 

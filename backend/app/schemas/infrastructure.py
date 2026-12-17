@@ -41,7 +41,7 @@ DependencyType = Literal[
 
 
 class Location3DSchema(BaseModel):
-    """3D architectural footprint and placement coordinates."""
+    """3D architectural footprint, placement coordinates, and optional Blender .glb asset."""
 
     x: float = 0.0
     y: float = 0.0
@@ -51,6 +51,8 @@ class Location3DSchema(BaseModel):
     height: float = Field(default=4.5, gt=0.5, le=60.0)
     rotationY: float = 0.0
     archetype: BuildingArchetype = "academic_block"
+    modelUrl: str | None = Field(default=None, max_length=300)
+    modelScale: float = Field(default=1.0, gt=0.05, le=20.0)
 
 
 # --- Environment Schemas ---

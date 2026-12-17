@@ -60,6 +60,8 @@ export interface Location3D {
   height: number;
   rotationY?: number;
   archetype: BuildingArchetype;
+  modelUrl?: string | null;
+  modelScale?: number;
 }
 
 export interface InfrastructureComponent {

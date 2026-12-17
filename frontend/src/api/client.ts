@@ -117,6 +117,8 @@ function mapComponent(row: ApiComponent): InfrastructureComponent {
       archetype:
         (row.location_data?.archetype as BuildingArchetype | undefined) ??
         "academic_block",
+      modelUrl: row.location_data?.modelUrl ?? null,
+      modelScale: row.location_data?.modelScale ?? 1.0,
     },
   };
 }

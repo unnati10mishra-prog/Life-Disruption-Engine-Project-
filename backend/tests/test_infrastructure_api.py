@@ -183,3 +183,39 @@ def test_seed_multiple_environment_presets(test_client: TestClient) -> None:
             },
         )
         assert sim.status_code == 200
+
+
+def test_component_custom_glb_and_rotation_persists(test_client: TestClient) -> None:
+    """Verify optional modelUrl, modelScale, and rotationY persist in location_data."""
+    env_id = test_client.post(
+        "/api/environments",
+        json={"name": "GLB Test Campus", "environment_type": "university_campus"},
+    ).json()["id"]
+
+    comp = test_client.post(
+        f"/api/environments/{env_id}/components",
+        json={
+            "code": "LIB-1",
+            "name": "Custom GLB Library",
+            "category": "academic",
+            "criticality": 4,
+            "recovery_hours_base": 5.5,
+            "location_data": {
+                "x": 4.5,
+                "y": 0,
+                "z": -3.0,
+                "width": 8,
+                "depth": 6,
+                "height": 6,
+                "rotationY": 1.57,
+                "archetype": "library",
+                "modelUrl": "/models/library.glb",
+                "modelScale": 1.25,
+            },
+        },
+    )
+    assert comp.status_code == 201
+    loc = comp.json()["location_data"]
+    assert loc["modelUrl"] == "/models/library.glb"
+    assert loc["modelScale"] == 1.25
+    assert loc["rotationY"] == 1.57

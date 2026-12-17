@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { Canvas, useThree } from "@react-three/fiber";
 import { Environment, Lightformer, OrbitControls } from "@react-three/drei";
@@ -17,14 +17,24 @@ interface CampusScene3DProps {
   showLabels: boolean;
   showDependencies: boolean;
   showGrid: boolean;
+  editLayoutMode?: boolean;
+  transformMode?: "translate" | "rotate";
   cameraPresetRequest: { preset: CameraPreset; nonce: number } | null;
   onSelectComponent: (id: string | null) => void;
+  onTransformCommit?: (
+    id: string,
+    x: number,
+    z: number,
+    rotationY: number
+  ) => void;
 }
 
 function CameraController({
   presetRequest,
+  orbitEnabled,
 }: {
   presetRequest: { preset: CameraPreset; nonce: number } | null;
+  orbitEnabled: boolean;
 }) {
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
   const { camera } = useThree();
@@ -47,6 +57,7 @@ function CameraController({
     <OrbitControls
       ref={controlsRef}
       makeDefault
+      enabled={orbitEnabled}
       enableDamping
       dampingFactor={0.08}
       minDistance={10}
@@ -98,9 +109,14 @@ export function CampusScene3D({
   showLabels,
   showDependencies,
   showGrid,
+  editLayoutMode = false,
+  transformMode = "translate",
   cameraPresetRequest,
   onSelectComponent,
+  onTransformCommit,
 }: CampusScene3DProps) {
+  const [isDraggingGizmo, setIsDraggingGizmo] = useState(false);
+
   return (
     <Canvas
       shadows
@@ -167,7 +183,10 @@ export function CampusScene3D({
         color="#b8c7d8"
       />
 
-      <CameraController presetRequest={cameraPresetRequest} />
+      <CameraController
+        presetRequest={cameraPresetRequest}
+        orbitEnabled={!isDraggingGizmo}
+      />
 
       <CampusGround
         showGrid={showGrid}
@@ -180,6 +199,10 @@ export function CampusScene3D({
           component={component}
           isSelected={component.id === selectedId}
           showLabel={showLabels}
+          editLayoutMode={editLayoutMode}
+          transformMode={transformMode}
+          onDraggingChange={setIsDraggingGizmo}
+          onTransformCommit={onTransformCommit}
           onSelect={(id) => onSelectComponent(id)}
         />
       ))}

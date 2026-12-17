@@ -1,6 +1,8 @@
+import { useEffect, useState } from "react";
 import type {
   DependencyLink,
   InfrastructureComponent,
+  Location3D,
   NodeImpactTrace,
   OperationalStatus,
 } from "../../types/lde";
@@ -13,7 +15,9 @@ interface RightInspectorProps {
   dependencies: DependencyLink[];
   simulationTrace: NodeImpactTrace | null;
   isSimulationActive: boolean;
+  editLayoutMode?: boolean;
   onPreviewStatusChange: (id: string, status: OperationalStatus) => void;
+  onSaveLocation?: (id: string, nextLocation: Location3D) => Promise<void>;
 }
 
 const PREVIEW_STATUSES: { id: OperationalStatus; label: string }[] = [
@@ -29,8 +33,28 @@ export function RightInspector({
   dependencies,
   simulationTrace,
   isSimulationActive,
+  editLayoutMode = false,
   onPreviewStatusChange,
+  onSaveLocation,
 }: RightInspectorProps) {
+  const [draftX, setDraftX] = useState(0);
+  const [draftZ, setDraftZ] = useState(0);
+  const [draftRotDeg, setDraftRotDeg] = useState(0);
+  const [draftModelUrl, setDraftModelUrl] = useState("");
+  const [draftModelScale, setDraftModelScale] = useState(1);
+  const [savingLoc, setSavingLoc] = useState(false);
+
+  useEffect(() => {
+    if (!component) return;
+    setDraftX(component.location.x);
+    setDraftZ(component.location.z);
+    setDraftRotDeg(
+      Math.round(((component.location.rotationY ?? 0) * 180) / Math.PI)
+    );
+    setDraftModelUrl(component.location.modelUrl ?? "");
+    setDraftModelScale(component.location.modelScale ?? 1);
+  }, [component]);
+
   if (!component) {
     return (
       <aside className="lde-sidebar-right">
@@ -199,7 +223,132 @@ export function RightInspector({
           </span>
         </div>
 
-        {isSimulationActive && simulationTrace ? (
+        {editLayoutMode && onSaveLocation ? (
+          <div
+            style={{
+              borderTop: "1px solid var(--border-subtle)",
+              paddingTop: "12px",
+              marginBottom: "14px",
+            }}
+          >
+            <div
+              style={{
+                fontSize: "10px",
+                fontWeight: 600,
+                letterSpacing: "0.08em",
+                textTransform: "uppercase",
+                color: "var(--accent-brass)",
+                marginBottom: "8px",
+              }}
+            >
+              3D Layout & Custom .GLB Model
+            </div>
+
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "1fr 1fr 1fr",
+                gap: "6px",
+                marginBottom: "8px",
+              }}
+            >
+              <div>
+                <label className="lde-form-label" htmlFor="ins-x">X (m)</label>
+                <input
+                  id="ins-x"
+                  type="number"
+                  step={0.5}
+                  className="lde-input"
+                  value={draftX}
+                  onChange={(e) => setDraftX(Number(e.target.value))}
+                />
+              </div>
+              <div>
+                <label className="lde-form-label" htmlFor="ins-z">Z (m)</label>
+                <input
+                  id="ins-z"
+                  type="number"
+                  step={0.5}
+                  className="lde-input"
+                  value={draftZ}
+                  onChange={(e) => setDraftZ(Number(e.target.value))}
+                />
+              </div>
+              <div>
+                <label className="lde-form-label" htmlFor="ins-rot">Rot (°)</label>
+                <input
+                  id="ins-rot"
+                  type="number"
+                  step={15}
+                  className="lde-input"
+                  value={draftRotDeg}
+                  onChange={(e) => setDraftRotDeg(Number(e.target.value))}
+                />
+              </div>
+            </div>
+
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "2fr 1fr",
+                gap: "6px",
+                marginBottom: "8px",
+              }}
+            >
+              <div>
+                <label className="lde-form-label" htmlFor="ins-glb">
+                  Custom .glb URL (optional)
+                </label>
+                <input
+                  id="ins-glb"
+                  className="lde-input"
+                  placeholder="/models/building.glb"
+                  value={draftModelUrl}
+                  onChange={(e) => setDraftModelUrl(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="lde-form-label" htmlFor="ins-scale">
+                  Scale
+                </label>
+                <input
+                  id="ins-scale"
+                  type="number"
+                  step={0.1}
+                  min={0.1}
+                  max={20}
+                  className="lde-input"
+                  value={draftModelScale}
+                  onChange={(e) => setDraftModelScale(Number(e.target.value))}
+                />
+              </div>
+            </div>
+
+            <button
+              type="button"
+              className="lde-btn"
+              disabled={savingLoc}
+              style={{ width: "100%" }}
+              onClick={async () => {
+                setSavingLoc(true);
+                try {
+                  await onSaveLocation(component.id, {
+                    ...component.location,
+                    x: draftX,
+                    z: draftZ,
+                    rotationY: (draftRotDeg * Math.PI) / 180,
+                    modelUrl: draftModelUrl.trim() || null,
+                    modelScale: draftModelScale || 1,
+                  });
+                } finally {
+                  setSavingLoc(false);
+                }
+              }}
+            >
+              {savingLoc ? "Saving 3D Placement..." : "Save 3D Placement"}
+            </button>
+          </div>
+        ) : isSimulationActive && simulationTrace ? (
           <div
             style={{
               borderTop: "1px solid var(--border-subtle)",

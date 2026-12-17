@@ -160,6 +160,18 @@ This log records architectural decisions, implementation phases, verification ch
 - **Verification**:
   - `pytest -v` in `backend/`: `16 passed` (`6.39s`), including `test_hand_calculated_recovery_time_with_upstream_wait`, `test_simultaneous_multi_disruption_and_intervention_recovery_speedup`, and `test_multi_disruption_endpoint_returns_recovery_timeline`.
   - `npm.cmd --prefix frontend run build`: `tsc -b && vite build` succeeded (`672 modules transformed`, `12.79s`).
+- **Git**: Committed as `2e4896a` and pushed to `origin/main`.
+
+---
+
+## 2026-12-17 — v2.0 Phase B: Interactive 3D Placement & Custom Blender (.glb) Support (Implemented & Verified)
+- Extended `Location3DSchema` (`backend/app/schemas/infrastructure.py`) and `Location3D` (`frontend/src/types/lde.ts`) with optional `modelUrl` and `modelScale`.
+- Created safe `GlbBuildingModel.tsx` (`ErrorBoundary` + `Suspense` + shadow-enabled `useGLTF` cloning) with automatic architectural massing fallback, plus `frontend/public/models/README.md` Blender export guide.
+- Added **Edit 3D Layout** mode (`Move` / `Rotate` `<TransformControls>` gizmo with 0.5m / 15° snap and `OrbitControls` lock while dragging) in `CampusScene3D.tsx`, `BuildingMesh.tsx`, and `App.tsx`, plus exact coordinate/rotation/`.glb` editor in `RightInspector.tsx` and `InfrastructurePage.tsx`.
+- **Verification**:
+  - `pytest -v` in `backend/`: `17 passed` (`5.87s`), including `test_component_custom_glb_and_rotation_persists`.
+  - `npm.cmd --prefix frontend run build`: `tsc -b && vite build` succeeded (`673 modules transformed`, `12.72s`).
+
 
 
 

@@ -71,6 +71,7 @@ export function InfrastructurePage({
   const [depth, setDepth] = useState<number>(DEFAULT_LOCATION.depth);
   const [height, setHeight] = useState<number>(DEFAULT_LOCATION.height);
   const [archetype, setArchetype] = useState<BuildingArchetype>("academic_block");
+  const [modelUrl, setModelUrl] = useState<string>("");
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -91,6 +92,7 @@ export function InfrastructurePage({
     setDepth(5);
     setHeight(4.5);
     setArchetype("academic_block");
+    setModelUrl("");
   };
 
   const loadIntoForm = (comp: InfrastructureComponent) => {
@@ -109,6 +111,7 @@ export function InfrastructurePage({
     setDepth(comp.location.depth);
     setHeight(comp.location.height);
     setArchetype(comp.location.archetype);
+    setModelUrl(comp.location.modelUrl ?? "");
   };
 
   if (!environment) {
@@ -143,6 +146,8 @@ export function InfrastructurePage({
         height,
         rotationY: 0,
         archetype,
+        modelUrl: modelUrl.trim() || null,
+        modelScale: 1,
       },
     };
     try {
@@ -514,6 +519,19 @@ export function InfrastructurePage({
                 onChange={(e) => setHeight(Number(e.target.value))}
               />
             </div>
+          </div>
+
+          <div className="lde-form-row">
+            <label className="lde-form-label" htmlFor="comp-glb">
+              Custom Blender .glb URL (optional)
+            </label>
+            <input
+              id="comp-glb"
+              className="lde-input"
+              placeholder="/models/your_building.glb"
+              value={modelUrl}
+              onChange={(e) => setModelUrl(e.target.value)}
+            />
           </div>
 
           <div className="lde-form-row">
